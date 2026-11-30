@@ -27,7 +27,7 @@ export default class Work {
     // A request made just before this tab opened (openWork({ source, mode })).
     this.requestAt = req?.at ?? 0;
     if (req && Date.now() - req.at < 30000) { if (req.source) saved.source = req.source; if (req.mode) saved.mode = req.mode; }
-    this.source = saved.source ?? "inbox"; this.views = saved.views ?? {}; this.mode = saved.mode ?? "list"; this.hasWork = Boolean(saved.hasWork);
+    this.source = saved.source ?? "inbox"; this.views = saved.views ?? {}; this.mode = saved.mode ?? "list"; this.hasWork = Boolean(saved.hasWork); this.onlyMine = Boolean(saved.onlyMine);
     this.viewList = []; this.result = null; this.selected = null; this.drawer = null; this.moves = null;
     this.query = ""; this.filter = newInput("Filter  /", this, "typing");
     this.filter.on("change", (_e, cx) => { this.query = this.filter.value().trim().toLowerCase(); cx.notify(); });
@@ -41,7 +41,10 @@ export default class Work {
 
   close() { this.drawer?.close?.(); }
 
-  save() { setShared(STATE, { source: this.source, views: this.views, mode: this.mode, hasWork: this.hasWork }); }
+  save() { setShared(STATE, { source: this.source, views: this.views, mode: this.mode, hasWork: this.hasWork, onlyMine: this.onlyMine }); }
+
+  // Whether this view's items know their assignee (so "Only mine" can apply).
+  knowsMine() { return (this.result?.items ?? []).some((i) => typeof i.mine === "boolean"); }
 
   switchSource(source, cx) {
     this.source = source; this.result = null; this.error = null; this.selected = null; this.closeDrawer(); this.save();
@@ -80,6 +83,7 @@ export default class Work {
     const q = this.query;
     return (this.result?.items ?? []).filter((i) => {
       if (this.hasWork && !workOn({ key: i.link, branch: i.branch })) return false;
+      if (this.onlyMine && i.mine === false) return false;
       return !q || [i.key, i.title, i.assignee, i.status, i.repo, ...(i.labels ?? [])].map(str).join(" ").toLowerCase().includes(q);
     });
   }
@@ -177,6 +181,7 @@ export default class Work {
     else if (k === "/") { this.filter.focus(); }
     else if (k === "b") { this.mode = this.mode === "board" ? "list" : "board"; this.save(); }
     else if (k === "w") { this.hasWork = !this.hasWork; this.save(); }
+    else if (k === "a") { this.onlyMine = !this.onlyMine; this.save(); }
     else if (k === "r") this.load(cx, true);
     else if (k === "[" || k === "]") { const i = SOURCES.findIndex((s) => s.id === this.source); this.switchSource(SOURCES[(i + (k === "]" ? 1 : SOURCES.length - 1)) % SOURCES.length].id, cx); }
     else if (/^[1-9]$/.test(k) && this.viewList[Number(k) - 1]) this.setView(this.viewList[Number(k) - 1].id, cx);
@@ -287,6 +292,9 @@ export default class Work {
         .children([["list", "List"], ["board", "Board"]].map(([m, label]) => div().id(`wm-${m}`).h(24).px(10).flex().items_center().rounded(5).cursor_pointer()
           .bg(this.mode === m ? t.background : t.raised).text_color(this.mode === m ? t.foreground : t.muted)
           .on_click((_e, cx) => { this.mode = m; this.save(); cx.notify(); }).child(label))))
+      .when(this.knowsMine(), (e) => e.child(div().id("wk-mine").h(26).px(9).ml(4).flex().items_center().rounded(13).cursor_pointer().text_size(11.5).border_1()
+        .border_color(this.onlyMine ? t.accent : t.border).bg(this.onlyMine ? t.accent + "22" : t.chrome).text_color(this.onlyMine ? t.foreground : t.muted)
+        .tooltip("Only issues assigned to you (a)").on_click((_e, cx) => { this.onlyMine = !this.onlyMine; this.save(); cx.notify(); }).child("Only mine")))
       .child(div().id("wk-has").h(26).px(9).ml(4).flex().items_center().rounded(13).cursor_pointer().text_size(11.5).border_1()
         .border_color(this.hasWork ? t.accent : t.border).text_color(this.hasWork ? t.foreground : t.muted).tooltip("Only items with a workspace (w)")
         .on_click((_e, cx) => { this.hasWork = !this.hasWork; this.save(); cx.notify(); }).child("Has workspace"))
@@ -351,11 +359,11 @@ export default class Work {
         .child(v_flex().flex_1().min_w(0).h_full()
           .when(notReady, (e) => e.child(empty(`${SOURCES.find((s) => s.id === this.source)?.label} isn't connected yet.`, button("wk-connect", "Set up", () => openSetup(), { primary: true, glyph: "settings" }))))
           .when(!notReady && Boolean(this.error), (e) => e.child(errorBox(this.error)))
-          .when(!notReady && !this.error && !items.length, (e) => e.child(empty(this.result === null || this.loading ? "Loading…" : this.query || this.hasWork ? "Nothing matches." : "Nothing here.")))
+          .when(!notReady && !this.error && !items.length, (e) => e.child(empty(this.result === null || this.loading ? "Loading…" : this.query || this.hasWork || this.onlyMine ? "Nothing matches." : "Nothing here.")))
           .when(!notReady && items.length > 0, (e) => e.child(this.mode === "board" ? this.board(items, t) : this.list(items, t))))
         .when(Boolean(item) && Boolean(this.drawerFor), (e) => e.child(this.drawerView(item, t))))
       .child(h_flex().h(24).flex_none().px(12).gap(12).items_center().border_t(1).border_color(t.border).bg(t.chrome).text_size(10.5).text_color(t.dim)
         .child("j/k move").child("↵ open").child("s start").child("g go to agent").child("o open").child(this.mode === "board" ? "h/l column · b list" : "b board")
-        .child("/ filter").child("1-9 views").child("[ ] source").child(div().flex_1()).child(this.loading ? "refreshing…" : ""));
+        .child("/ filter").child("a only mine").child("1-9 views").child("[ ] source").child(div().flex_1()).child(this.loading ? "refreshing…" : ""));
   }
 }

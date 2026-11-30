@@ -83,8 +83,12 @@ function tracker(source, i) {
   };
 }
 
+// Your Jira account id, to mark which issues are yours.
+const jiraMe = () => cached("jira:me", 3600000, async () => (await jira("/rest/api/3/myself")).accountId);
+
 async function jiraSearch(jql) {
   const { site } = await jiraCreds();
+  const me = await jiraMe().catch(() => null);
   const params = new URLSearchParams({ jql, maxResults: "100", fields: "summary,status,priority,labels,updated,description,assignee,issuetype" });
   const data = await jira(`/rest/api/3/search/jql?${params}`);
   return (data.issues ?? []).map((i) => {
@@ -95,6 +99,7 @@ async function jiraSearch(jql) {
       statusId: String(i.fields.status?.id ?? ""),
       labels: [i.fields.priority?.name, ...(i.fields.labels ?? [])].filter(Boolean), updatedAt: i.fields.updated,
       body: adfText(i.fields.description).trim(), assignee: i.fields.assignee?.displayName ?? null, type: i.fields.issuetype?.name ?? null,
+      mine: Boolean(me && i.fields.assignee?.accountId === me),
     });
   });
 }
@@ -138,7 +143,8 @@ export async function loadView(source, view, { force = false, jiraBoardId, linea
       return { items: (await listIssues(repo, filter, state)).map((i) => ghIssue(i, repo.slug)), repo, note: repoNote(repo), columns: ["To do", "In progress", "Done"] };
     }
     case "linear": {
-      if (view.id !== "cycle") return { items: (await linearIssues(view.id === "closed" ? "closed" : "open")).map((i) => tracker("linear", i)), columns: ["To do", "In progress", "Done"] };
+      // These views are the viewer's assigned issues: all of them are yours.
+      if (view.id !== "cycle") return { items: (await linearIssues(view.id === "closed" ? "closed" : "open")).map((i) => tracker("linear", { ...i, mine: true })), columns: ["To do", "In progress", "Done"] };
       const { me, teams } = await linearTeams();
       const team = teams.find((t) => t.id === linearTeamId) ?? teams.find((t) => t.cycle) ?? teams[0];
       if (!team) return { items: [], note: "No Linear teams found." };

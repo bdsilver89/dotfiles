@@ -18,7 +18,9 @@ terminals and name the repository they read.
 
 **List** groups items by status; **Board** shows columns (a Jira board's own
 columns for the sprint view; pick the board from its button, with search).
-**Has workspace** keeps only items an agent or space is already on.
+**Has workspace** keeps only items an agent or space is already on; **Only
+mine** (`a`, remembered) keeps issues assigned to you in views that show
+everyone's, such as a Jira sprint or a JQL view.
 
 Selecting an item opens a drawer: Start (a composer to confirm agent, worktree
 or this checkout, branch, base and task), Go to agent, Address comments / Fix
@@ -26,7 +28,7 @@ CI for PRs, Move (Jira transitions, Linear states), Open, Pane, and the full
 details (PRs: Conversation, Files with inline review, Checks).
 
 Keys: `j`/`k` move, `h`/`l` board columns, `Enter` open, `Esc` close, `/`
-filter, `1`-`9` views, `[` `]` source, `b` list/board, `w` has workspace,
+filter, `a` only mine, `1`-`9` views, `[` `]` source, `b` list/board, `w` has workspace,
 `s` start, `g` go to agent, `o` open in browser, `m` move, `d` details pane,
 `r` refresh.
 
