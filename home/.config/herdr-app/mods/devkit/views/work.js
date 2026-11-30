@@ -10,7 +10,8 @@ import { theme, shared, setShared, window, nextCommand, checking, notify, openOv
 import { openUrl, ago, icon, locationKey, configVersion } from "../lib/ctx.js";
 import { SOURCES, viewsFor, sourceReady, loadView, columnsOf } from "../lib/workitems.js";
 import { workOn, goTo, workBadge } from "../lib/links.js";
-import { jiraMoves, jiraMove, linearMoves, linearMove } from "../lib/boards.js";
+import { jiraMoves, jiraMove, linearMoves, linearMove, jiraClose, linearClose } from "../lib/boards.js";
+import { gh, ghHost } from "../lib/ctx.js";
 import { openDetail } from "../lib/open.js";
 import { iconButton, button, pill, empty, errorBox, scrollArea, checkColor, newInput, str } from "../lib/ui.js";
 import Detail from "./detail.js";
@@ -94,6 +95,7 @@ export default class Work {
   selectedItem() { return (this.result?.items ?? []).find((i) => i.id === this.selected) ?? null; }
 
   select(item, cx, open = false) {
+    if (open && item && this.drawerFor === item.id) { this.closeDrawer(); cx.notify(); return; }
     this.selected = item?.id ?? null; this.moves = null;
     if (open && item) this.openDrawer(item, cx);
     else if (this.drawer && item) this.openDrawer(item, cx);
@@ -117,6 +119,27 @@ export default class Work {
     else if (item.source === "linear" && this.result?.team) this.moves = linearMoves(this.result.team).filter((m) => m.name !== item.status);
     else this.moves = [];
     cx.notify();
+  }
+
+  // Closes the item at its source: Jira's Done transition, Linear's completed
+  // state, or `gh issue close`.
+  closeIssue(item, cx) {
+    this.closing = true; cx.notify();
+    cx.spawn(async (cx) => {
+      try {
+        let to = "Closed";
+        if (item.source === "jira") to = await jiraClose(item.key);
+        else if (item.source === "linear") to = await linearClose(item.uid);
+        else {
+          const h = await ghHost();
+          const r = await gh(h.cwd, ["issue", "close", String(item.number), "-R", item.slug], h.on);
+          if (!r.ok) throw new Error(r.err || "gh issue close failed");
+        }
+        notify({ title: `${item.key} → ${to}`, level: "success", timeout: 2500 });
+        this.closeDrawer(); this.load(cx, true);
+      } catch (e) { notify({ title: `Couldn't close ${item.key}`, body: String(e?.message ?? e).slice(0, 300), level: "error" }); }
+      finally { this.closing = false; cx.notify(); }
+    });
   }
 
   move(item, m, cx) {
@@ -237,10 +260,11 @@ export default class Work {
           .child(button("wd-comments", "Address comments", () => openStart(item, "comments"), { glyph: "chat" }))
           .when(item.checks === "fail", (e) => e.child(button("wd-ci", "Fix CI", () => openStart(item, "ci"), { glyph: "ci" }))))
         .when(movable, (e) => e.child(button("wd-move", "Move  m", (_e, cx) => this.loadMoves(item, cx), { glyph: "columns" })))
+        .when(item.kind === "issue" && !item.done, (e) => e.child(button("wd-done", this.closing ? "Closing…" : "Close issue", (_e, cx) => this.closeIssue(item, cx), { glyph: "check", disabled: Boolean(this.closing) })))
         .child(button("wd-web", "Open  o", () => openUrl(item.url), { glyph: "external" }))
         .child(button("wd-pane", "Pane  d", () => this.detailPane(item), { glyph: "split" }))
         .child(div().flex_1())
-        .child(iconButton("wd-close", "close", "Close (Esc)", () => this.closeDrawer())))
+        .child(iconButton("wd-close", "close", "Close (Esc)", (_e, cx) => { this.closeDrawer(); cx.notify(); })))
       .when(Array.isArray(this.moves), (e) => e.child(h_flex().flex_none().px(12).py(6).gap(5).flex_wrap().items_center().border_b(1).border_color(t.border).text_size(11)
         .child(div().text_color(t.dim).child("Move to"))
         .children(this.moves.length ? this.moves.map((m) => div().id(`wd-mv-${m.id}`).px(8).h(22).flex().items_center().rounded(11).border_1().border_color(t.border)

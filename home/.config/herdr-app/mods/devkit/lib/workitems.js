@@ -163,8 +163,15 @@ export async function loadView(source, view, { force = false, jiraBoardId, linea
 }
 
 // Board columns: the source's own, else the groups in a sensible order.
+// Board columns: the source's own (a Jira board's configuration, a Linear
+// team's states, the fixed PR/issue groups); anything else (a status name from
+// an assigned-to-me or JQL view) in workflow order: to do, in progress, done,
+// then by name within each. Never the order results happened to arrive in.
+const RANK = { todo: 0, progress: 1, done: 2 };
 export function columnsOf(result) {
   const seen = [...new Set(result.items.map((i) => i.group))];
   const known = (result.columns ?? []).filter((c) => seen.includes(c) || result.board || result.team);
-  return [...known, ...seen.filter((g) => !known.includes(g))];
+  const rank = (g) => Math.min(...result.items.filter((i) => i.group === g).map((i) => RANK[i.statusKind ?? i.stateKind] ?? 1));
+  const rest = seen.filter((g) => !known.includes(g)).sort((a, b) => rank(a) - rank(b) || String(a).localeCompare(String(b)));
+  return [...known, ...rest];
 }

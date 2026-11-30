@@ -57,7 +57,25 @@ export function jiraBoard(board, sprintId, force = false) {
 
 export async function jiraMoves(key) {
   const r = await jira(`/rest/api/3/issue/${encodeURIComponent(key)}/transitions`);
-  return (r.transitions ?? []).map((t) => ({ id: String(t.id), name: t.name, to: t.to?.name ?? t.name }));
+  return (r.transitions ?? []).map((t) => ({ id: String(t.id), name: t.name, to: t.to?.name ?? t.name, done: t.to?.statusCategory?.key === "done" }));
+}
+
+// Closes a Jira issue through a transition into a Done-category status.
+export async function jiraClose(key) {
+  const moves = await jiraMoves(key);
+  const done = moves.find((m) => m.done);
+  if (!done) throw new Error(`${key} has no transition to a Done status from where it is now.`);
+  await jiraMove(key, done.id);
+  return done.to;
+}
+
+// Marks a Linear issue completed (its team's first "completed" state).
+export async function linearClose(uid) {
+  const d = await linear(`query($id: String!) { issue(id: $id) { team { states { nodes { id name type position } } } } }`, { id: uid });
+  const state = d.issue.team.states.nodes.filter((s) => s.type === "completed").sort((a, b) => a.position - b.position)[0];
+  if (!state) throw new Error("This team has no completed state.");
+  await linearMove(uid, state.id);
+  return state.name;
 }
 
 export async function jiraMove(key, transitionId) {
