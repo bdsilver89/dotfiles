@@ -32,6 +32,7 @@ export const setShared = fn("setShared");
 export const openOverlay = fn("openOverlay");
 export const closeOverlay = fn("closeOverlay");
 export const exec = fn("exec");
+export const hc = fn("hc");
 export const readTextFile = fn("readTextFile");
 export const writeTextFile = fn("writeTextFile");
 export const appHome = fn("appHome");

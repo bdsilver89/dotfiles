@@ -5,7 +5,8 @@ import { v_flex, h_flex, Input } from "gpui-base";
 import { theme, readTextFile, watchFolder, window, run, notify } from "../lib/host.js";
 import { location, locationKey, git, repoInfo, icon, cached, invalidate } from "../lib/ctx.js";
 import { header, iconButton, segmented, button, empty, errorBox, newInput, scrollArea, str } from "../lib/ui.js";
-import { parse, pairs, diffView } from "../lib/diff.js";
+import { parse, pairs, diffView, lineOf } from "../lib/diff.js";
+import { notesFor, addNote, removeNote, clearNotes, sendNotes } from "../lib/notes.js";
 import { editFile } from "./files.js";
 
 const MODES = [{ id: "working", label: "Working" }, { id: "staged", label: "Staged" }, { id: "branch", label: "Branch" }];
@@ -48,6 +49,10 @@ export default class Changes {
     this.input = newInput("Commit message (staged changes)", this, "typing");
     this.input.on("change", (_e, cx) => { const had = Boolean(this.message.trim()); this.message = this.input.value(); if (had !== Boolean(this.message.trim())) cx.notify(); });
     this.input.on("submit", (_e, cx) => this.commit(cx));
+    // A note on a clicked diff line, for the agent on this branch.
+    this.noteAt = null;
+    this.noteInput = newInput("Note for the agent: what should change here?", this, "typingNote");
+    this.noteInput.on("submit", (_e, cx) => this.saveNote(cx));
     cx.timer.every(15000, (cx) => { if (window()?.visible !== false) this.load(cx); });
   }
 
@@ -154,6 +159,45 @@ export default class Changes {
     });
   }
 
+  pickLine(rowOrPair, cx) {
+    const at = lineOf(rowOrPair), sel = this.selected;
+    if (!at || !sel) return;
+    this.noteAt = { path: sel, ...at };
+    this.noteInput.set_value(""); this.noteInput.focus();
+    cx.notify();
+  }
+
+  saveNote(cx) {
+    const text = this.noteInput.value().trim();
+    if (!text || !this.noteAt || !this.repo) return;
+    addNote(this.repo, { ...this.noteAt, text });
+    this.noteAt = null; this.noteInput.set_value(""); this.noteInput.blur();
+    cx.notify();
+  }
+
+  // Rows with a note get a marker; matched by file, side and line.
+  noted(rowOrPair) {
+    const at = lineOf(rowOrPair);
+    return Boolean(at) && notesFor(this.repo).some((n) => n.path === this.selected && n.side === at.side && n.line === at.line);
+  }
+
+  notesBar(t) {
+    const notes = notesFor(this.repo);
+    if (!notes.length) return null;
+    return v_flex().flex_none().border_b(1).border_color(t.border).bg(t.accent + "10")
+      .child(h_flex().px(12).py(5).gap(6).items_center().text_size(11.5)
+        .child(svg(icon("chat")).size(12).text_color(t.accent))
+        .child(div().flex_1().text_color(t.foreground).child(`${notes.length} note${notes.length === 1 ? "" : "s"} for the agent`))
+        .child(button("ch-notes-clear", "Clear", (_e, cx) => { clearNotes(this.repo); cx.notify(); }))
+        .child(button("ch-notes-send", "Send to agent", (_e, cx) => cx.spawn(async (cx) => { await sendNotes(this.repo); cx.notify(); }), { primary: true, glyph: "agent" })))
+      .children(notes.slice(0, 6).map((n) => h_flex().id(`ch-note-${n.at}`).px(12).pb(4).gap(6).items_center().text_size(11)
+        .child(div().flex_none().text_color(t.accent).cursor_pointer().child(`${n.path.split("/").pop()}:${n.line}`).on_click((_e, cx) => { if (this.selected !== n.path) this.pick(n.path, cx); }))
+        .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(str(n.text)))
+        .child(div().id(`ch-note-rm-${n.at}`).cursor_pointer().text_color(t.dim).hover((s) => s.text_color(t.blocked)).child("×")
+          .on_click((_e, cx) => { removeNote(this.repo, n.at); cx.notify(); }))))
+      .when(notes.length > 6, (e) => e.child(div().px(12).pb(4).text_size(10.5).text_color(t.dim).child(`and ${notes.length - 6} more`)));
+  }
+
   commit(cx) {
     const message = this.message.trim(), repo = this.repo;
     if (!message || !repo || this.busy || !this.files.some((f) => f.staged)) return;
@@ -205,6 +249,7 @@ export default class Changes {
       .when(!this.error && !files.length, (e) => e.child(empty(this.loading ? "Loading changes…" : !repo ? "No repository" : this.mode === "staged" ? "Nothing staged" : "No changes")))
       .when(files.length > 0, (e) => e
         .child(div().h(listHeight).flex_none().flex().flex_col().child(scrollArea("ch-files", files.map((f) => this.fileRow(f, t)))))
+        .child(this.notesBar(t) ?? div())
         .when(this.mode === "working", (e) => e.child(h_flex().px(12).py(4).gap(6).flex_none().border_b(1).border_color(t.border).text_size(11).text_color(t.dim)
           .child(`${staged} staged`).child(div().flex_1())
           .child(button("ch-stage-all", "Stage all", (_e, cx) => this.stageAll(true, cx)))
@@ -215,7 +260,14 @@ export default class Changes {
             .child(iconButton("ch-open-pane", "split", "Open diff in a pane", () => run("pane.split", { direction: "right", mod: "devkit",
               props: { view: "diff", root: repo.root, on: repo.on, path: sel.path, mode: this.mode, base: this.base, fresh: Boolean(sel.fresh) } })))
             .child(iconButton("ch-edit", "edit", "Edit in a split", () => editFile(`${repo.root}/${sel.path}`, repo.root))))
-          .child(div().flex_1().min_h(0).child(diffView("ch-diff", this.rows, this.split ? "split" : "unified", this.split ? (this.paired ??= pairs(this.rows)) : null))))
+          .when(Boolean(this.noteAt), (e) => e.child(h_flex().flex_none().px(10).py(6).gap(6).items_center().border_b(1).border_color(t.border).bg(t.surface)
+            .child(div().flex_none().text_size(11).text_color(t.accent).child(`${this.noteAt.path.split("/").pop()}:${this.noteAt.line}`))
+            .child(div().flex_1().min_w(0).h(26).px(8).flex().items_center().rounded(6).border_1().border_color(this.typingNote ? t.accent : t.border).bg(t.background).cursor_text()
+              .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).child(Input.new(this.noteInput).h_full().w_full().text_size(12).text_color(t.foreground)))
+            .child(button("ch-note-add", "Add", (_e, cx) => this.saveNote(cx), { primary: true }))
+            .child(button("ch-note-cancel", "Cancel", (_e, cx) => { this.noteAt = null; cx.notify(); }))))
+          .child(div().flex_1().min_h(0).child(diffView("ch-diff", this.rows, this.split ? "split" : "unified", this.split ? (this.paired ??= pairs(this.rows)) : null,
+            { onPick: (row, cx) => this.pickLine(row, cx), marked: (row) => this.noted(row) }))))
         .when(!sel, (e) => e.child(div().flex_1().min_h(0).p(12).text_size(11.5).text_color(t.dim).child("Select a file to see its diff"))))
       .when(this.mode === "working" && Boolean(repo), (e) => e.child(h_flex().flex_none().p(8).gap(6).border_t(1).border_color(t.border)
         .child(div().id("ch-msg").flex_1().min_w(0).h(28).px(8).flex().items_center().rounded(6).border_1().border_color(this.typing ? t.accent : t.border).cursor_text()
