@@ -45,13 +45,17 @@ foreach ($cmd in 'winget', 'git') {
     }
 }
 
-# Symlinks need Developer Mode (or an elevated shell) on Windows.
+# File symlinks need Developer Mode or an elevated shell. Without either, mise
+# copies files instead (directories are junctions either way), so rerun the
+# install after editing the repo to refresh the copies.
 $devMode = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock' `
     -Name AllowDevelopmentWithoutDevLicense -ErrorAction SilentlyContinue
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).
     IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-if (-not $isAdmin -and -not ($devMode -and $devMode.AllowDevelopmentWithoutDevLicense -eq 1)) {
-    Fail 'Creating symlinks requires Developer Mode or an elevated shell. Enable it in Settings > System > For developers.'
+if ($isAdmin -or ($devMode -and $devMode.AllowDevelopmentWithoutDevLicense -eq 1)) {
+    $env:MISE_DOTFILES_WINDOWS_SYMLINKS = '1'
+} else {
+    Write-Host '⚠️   Symlinks unavailable; files will be copied. Rerun this script after changing the repo.' -ForegroundColor Yellow
 }
 
 # Bootstrap Mise through winget when missing.
