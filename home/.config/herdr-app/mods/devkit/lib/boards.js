@@ -55,6 +55,14 @@ export function jiraBoard(board, sprintId, force = false) {
   });
 }
 
+// A board's columns in its own order, each with the status ids it holds.
+export function jiraColumns(board) {
+  return cached(`board:jira:cols:${board.id}`, 300000, async () => {
+    const config = await jira(`/rest/agile/1.0/board/${board.id}/configuration`);
+    return (config.columnConfig?.columns ?? []).map((c) => ({ name: c.name, statuses: new Set((c.statuses ?? []).map((s) => String(s.id))) }));
+  });
+}
+
 export async function jiraMoves(key) {
   const r = await jira(`/rest/api/3/issue/${encodeURIComponent(key)}/transitions`);
   return (r.transitions ?? []).map((t) => ({ id: String(t.id), name: t.name, to: t.to?.name ?? t.name, done: t.to?.statusCategory?.key === "done" }));

@@ -8,7 +8,7 @@ import { location, repoInfo, config, cached, invalidate, ghHost, ghJson } from "
 import { listPrs, listIssues } from "./github.js";
 import { fetchInbox, attention } from "./inbox.js";
 import { linearIssues, linearReady, jiraIssues, jiraReady, jira, adfText, jiraCreds } from "./trackers.js";
-import { jiraBoards, jiraSprints, jiraBoard, linearTeams, linearBoard } from "./boards.js";
+import { jiraBoards, jiraSprints, jiraBoard, jiraColumns, linearTeams, linearBoard } from "./boards.js";
 import { rollup } from "./ui.js";
 import { slug } from "./work.js";
 import { linkKey } from "./links.js";
@@ -92,6 +92,7 @@ async function jiraSearch(jql) {
     const kind = cat === "indeterminate" ? "progress" : cat === "done" ? "done" : "todo";
     return tracker("jira", {
       key: i.key, title: i.fields.summary, url: `${site}/browse/${i.key}`, state: i.fields.status?.name ?? "", group: i.fields.status?.name ?? kindGroup(kind), stateKind: kind,
+      statusId: String(i.fields.status?.id ?? ""),
       labels: [i.fields.priority?.name, ...(i.fields.labels ?? [])].filter(Boolean), updatedAt: i.fields.updated,
       body: adfText(i.fields.description).trim(), assignee: i.fields.assignee?.displayName ?? null, type: i.fields.issuetype?.name ?? null,
     });
@@ -146,11 +147,20 @@ export async function loadView(source, view, { force = false, jiraBoardId, linea
       return { items, columns: board.columns.map((c) => c.name), teams, team, note: team.cycle ? `Cycle ${team.cycle.number}${team.cycle.name ? ` · ${team.cycle.name}` : ""}` : "No active cycle: open issues" };
     }
     case "jira": {
-      if (view.jql) return { items: await jiraSearch(view.jql) };
-      if (view.id !== "sprint") return { items: (await jiraIssues(view.id === "closed" ? "closed" : "open")).map((i) => tracker("jira", { ...i, group: i.state })) };
-      const boards = await jiraBoards();
+      const boards = await jiraBoards().catch(() => []);
       const picked = shared("devkit.board.jira.picked");
       const board = boards.find((b) => b.id === jiraBoardId) ?? (picked?.id === jiraBoardId ? picked : null) ?? boards.find((b) => b.type === "scrum") ?? boards[0];
+      if (view.id !== "sprint") {
+        const cfg = await config();
+        const jql = view.jql ?? (view.id === "closed" ? "assignee = currentUser() AND statusCategory = Done ORDER BY updated DESC"
+          : cfg.jira?.jql ?? "assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC");
+        const items = await jiraSearch(jql);
+        // Columns in the board's own order: workflow order is the board's, not a status category's.
+        const cols = board ? await jiraColumns(board).catch(() => null) : null;
+        if (!cols?.length) return { items, note: "Columns by status: no board columns available" };
+        for (const i of items) { const col = cols.find((c) => c.statuses.has(i.statusId)); if (col) i.group = col.name; }
+        return { items, columns: cols.map((c) => c.name), board, note: `Columns from ${board.name}` };
+      }
       if (!board) return { items: [], note: "No Jira boards found." };
       const sprints = await jiraSprints(board).catch(() => []);
       const sprint = sprints.find((s) => s.state === "active") ?? sprints[0] ?? null;

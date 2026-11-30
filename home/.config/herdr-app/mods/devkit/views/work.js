@@ -302,7 +302,7 @@ export default class Work {
         .text_color(x.id === v?.id ? t.foreground : t.muted).hover((s) => s.border_color(t.accent))
         .on_click((_e, cx) => { this.handle.focus(); this.setView(x.id, cx); })
         .when(n < 9, (e) => e.child(div().text_size(10).text_color(t.dim).child(String(n + 1)))).child(str(x.label))))
-      .when(Boolean(v?.board) && this.ready, (e) => e.child(h_flex().id("wk-pick").h(24).px(9).gap(5).items_center().rounded(12).cursor_pointer().text_size(12)
+      .when((Boolean(v?.board) || this.source === "jira") && this.ready, (e) => e.child(h_flex().id("wk-pick").h(24).px(9).gap(5).items_center().rounded(12).cursor_pointer().text_size(12)
         .border_1().border_color(t.border).hover((s) => s.border_color(t.accent))
         .on_click(() => openOverlay({ mod: "devkit", kind: "popup", width: 380, height: 420, props: { view: "boardpicker", source: this.source } }))
         .child(str(this.result?.board?.name ?? this.result?.team?.name ?? (this.source === "jira" ? "Board" : "Team"))).child(svg(icon("chevron-down")).size(10).text_color(t.dim))))
