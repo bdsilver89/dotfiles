@@ -17,10 +17,22 @@
       "words": "tokens linear jira slack github keychain configure"
     },
     {
+      "title": "Developer: reload devkit",
+      "command": "devkit.reload",
+      "group": "Developer",
+      "words": "refresh restart mod dev"
+    },
+    {
       "title": "Developer: toggle side panel",
       "command": "devkit.toggle",
       "group": "Developer",
       "words": "panel sidebar"
+    },
+    {
+      "title": "Developer: inbox",
+      "command": "devkit.inbox",
+      "group": "Developer",
+      "words": "notifications reviews assigned attention"
     },
     {
       "title": "Developer: files",

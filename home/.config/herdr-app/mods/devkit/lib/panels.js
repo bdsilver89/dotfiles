@@ -5,6 +5,7 @@ import { layout, run } from "herdr";
 export const PANEL = "dev-panel", STACK = "dev-panel-body";
 
 export const PANELS = [
+  { id: "inbox", label: "Inbox", icon: "inbox" },
   { id: "files", label: "Files", icon: "files" },
   { id: "changes", label: "Changes", icon: "diff" },
   { id: "prs", label: "PRs", icon: "pr" },

@@ -11,9 +11,14 @@ branch, PR and check state. Every panel follows the focused pane's repo.
 - **Changes**: Working / Staged / Branch (vs the merge base with
   `origin/<default>`), per-file stage toggles, unified or side-by-side diff,
   diff in a pane, commit staged changes.
+- **Inbox**: across all repos, review requests, your open PRs (failing checks,
+  changes requested, conflicts, ready to merge), issues assigned to you
+  (GitHub, Linear, Jira) and unread GitHub notifications. New items get a dot,
+  the top bar counts what needs you, and the status bar toasts new ones.
 - **PRs**: mine / review / all, by open / merged / closed. Review in Herdr
-  ("Review here": diff per file, inline comment threads, click a line to
-  comment, reply, then Comment / Approve / Request changes), or start an agent
+  ("Review here": diff per file, inline threads you can resolve, click a line
+  to add a pending comment, reply, then submit the pending comments with
+  Comment / Approve / Request changes as one review), or start an agent
   to review, address comments or fix CI in the PR's worktree. Merged or closed
   PRs with a worktree offer "Remove worktree" (and "Clean up" for all of them).
 - **Issues**: GitHub (this repo), Linear and Jira (assigned to you). "Start in
@@ -78,6 +83,6 @@ Commands: `devkit.toggle`, `devkit.files`, `devkit.changes`, `devkit.prs`,
 ## Developing
 
 This folder is symlinked into `~/.config/herdr-app/mods/devkit` by mise. Herdr's
-watcher doesn't follow the symlink, so edits here don't hot-reload: switch
-layouts away and back (`ctrl-shift-l`) to pick them up. Virtual-list rows
+watcher doesn't follow the symlink, so edits here don't hot-reload: run
+"Developer: reload devkit" from the palette (`devkit.reload`) to pick them up. Virtual-list rows
 can't carry handlers (`on_click` throws there): use the list's `on_item_click`.

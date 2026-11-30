@@ -42,7 +42,8 @@ export function threadOf(repo, kind, number, ttl = 20000) {
   const fields = kind === "pr"
     ? "number,title,body,url,state,isDraft,author,createdAt,comments,reviews,headRefName,baseRefName,additions,deletions"
     : "number,title,body,url,state,stateReason,author,createdAt,comments,labels";
-  return cached(`thread:${repo.root}:${kind}:${number}`, ttl, () => ghJson(repo.root, [kind, "view", String(number), "--json", fields], repo.on));
+  const R = repo.slug ? ["-R", repo.slug] : [];
+  return cached(`thread:${repo.slug ?? repo.root}:${kind}:${number}`, ttl, () => ghJson(repo.root, [kind, "view", String(number), ...R, "--json", fields], repo.on));
 }
 
 // "ahead behind" against upstream, or null without one.

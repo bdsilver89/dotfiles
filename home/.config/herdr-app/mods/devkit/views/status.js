@@ -2,7 +2,8 @@
 // agents needing you. Also receives devkit.* commands.
 import { div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { theme, agents, nextCommand, checking, window, run } from "herdr";
+import { theme, agents, nextCommand, checking, window, run, shared, setShared, notify } from "herdr";
+import { fetchInbox, attention, markSeen } from "../lib/inbox.js";
 import { location, locationKey, repoInfo, icon } from "../lib/ctx.js";
 import { currentPr, aheadBehind } from "../lib/github.js";
 import { PANELS, showPanel, togglePanel } from "../lib/panels.js";
@@ -20,11 +21,32 @@ export default class Status {
         if (c === "toggle") togglePanel();
         else if (c === "setup") openSetup();
         else if (c === "pending") await runPending();
+        else if (c === "reload") { run("layout.switch", { name: "main" }); run("layout.switch", { name: "developer" }); }
         else if (PANELS.some((p) => p.id === c)) showPanel(c, { toggle: false });
         cx.notify();
       }
     });
     cx.timer.every(30000, (cx) => { if (window()?.visible !== false) this.refresh(cx, true); });
+    this.pollInbox(cx);
+    cx.timer.every(120000, (cx) => { if (window()?.visible !== false) this.pollInbox(cx); });
+  }
+
+  // Keeps the inbox count fresh for the top bar and toasts what newly needs you.
+  pollInbox(cx) {
+    cx.spawn(async (cx) => {
+      const items = await fetchInbox().catch(() => null);
+      if (!items) return;
+      if (shared("devkit.inbox.seen") == null) markSeen(items);
+      const need = attention(items), ids = new Set(need.filter((i) => i.needs).map((i) => i.id));
+      if (this.needIds) {
+        const fresh = need.filter((i) => i.needs && !this.needIds.has(i.id));
+        if (fresh.length) notify({ title: fresh.length === 1 ? `${fresh[0].repo}: ${fresh[0].why}` : `${fresh.length} items need you`,
+          body: fresh.slice(0, 3).map((i) => i.title).join(" · "), level: "info", action: { name: "devkit.inbox" } });
+      }
+      this.needIds = ids;
+      setShared("devkit.inbox.count", need.length);
+      cx.notify();
+    });
   }
 
   refresh(cx, poll = false) {

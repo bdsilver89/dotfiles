@@ -14,8 +14,9 @@ import Diff from "./views/diff.js";
 import FileView from "./views/file.js";
 import Setup from "./views/setup.js";
 import Detail from "./views/detail.js";
+import Inbox from "./views/inbox.js";
 
-const VIEWS = { tabbar: TabBar, status: Status, files: Files, changes: Changes, prs: Prs, issues: Issues, ci: Ci, slack: Slack, diff: Diff, file: FileView, setup: Setup, detail: Detail };
+const VIEWS = { tabbar: TabBar, status: Status, files: Files, changes: Changes, prs: Prs, issues: Issues, ci: Ci, slack: Slack, diff: Diff, file: FileView, setup: Setup, detail: Detail, inbox: Inbox };
 
 export default class Devkit extends View {
   init(_p, cx) {

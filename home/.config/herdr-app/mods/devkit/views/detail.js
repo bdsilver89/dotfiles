@@ -3,7 +3,7 @@
 // kind: "pr" | "issue", root, on, number, uid, key, title, url, body }.
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { theme, window } from "herdr";
+import { theme, window, home } from "herdr";
 import { ago, icon, openUrl, invalidate } from "../lib/ctx.js";
 import { threadOf } from "../lib/github.js";
 import { linearComments, jiraComments } from "../lib/trackers.js";
@@ -27,8 +27,8 @@ export default class Detail {
     cx.spawn(async (cx) => {
       try {
         if (p.source === "github") {
-          const repo = { root: p.root, on: p.on };
-          if (force) invalidate(`thread:${p.root}:${p.kind}:${p.number}`);
+          const repo = { root: p.root || home(), on: p.on ?? null, slug: p.slug };
+          if (force) invalidate(`thread:${p.slug ?? p.root}:${p.kind}:${p.number}`);
           const d = await threadOf(repo, p.kind, p.number);
           const entries = [
             ...(d.comments ?? []).map((c) => ({ author: c.author?.login, at: c.createdAt, body: c.body })),
@@ -61,7 +61,7 @@ export default class Detail {
 
   render(_cx) {
     const t = theme(), p = this.p, it = this.item;
-    const ref = p.source === "github" ? `#${p.number}` : p.key;
+    const ref = p.source === "github" ? `${p.slug ? p.slug.split("/")[1] : ""}#${p.number}` : p.key;
     const stateColor = it.state === "merged" ? t.ansi5 : it.state === "closed" || it.state === "not planned" ? t.blocked : it.state === "draft" ? t.dim : t.done;
     return v_flex().size_full().min_h(0).bg(t.background).text_color(t.foreground)
       .child(header(ref,
