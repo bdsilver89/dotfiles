@@ -26,6 +26,23 @@ function spaceAt(path, on) {
   })());
 }
 
+// Fetches from origin. When that fails because SSH can't authenticate (a remote
+// machine without your SSH key: Herdr doesn't forward the agent), retries once
+// over HTTPS with gh as the credential helper, for this command only: the repo's
+// remote and config stay as they are.
+const SSH_FAILED = /publickey|host key verification|could not read from remote|ssh: |connection (closed|refused|timed out)/i;
+const VIA_GH = ["-c", "url.https://github.com/.insteadOf=git@github.com:", "-c", "url.https://github.com/.insteadOf=ssh://git@github.com/",
+  "-c", "credential.https://github.com.helper=", "-c", "credential.https://github.com.helper=!gh auth git-credential"];
+
+export async function fetchOrigin(repo, refspecs = []) {
+  const args = ["fetch", "--quiet", "origin", ...refspecs];
+  const first = await git(repo.main, args, repo.on, { timeout: 120000 });
+  if (first.ok || !SSH_FAILED.test(first.err)) return first;
+  const viaGh = await git(repo.main, [...VIA_GH, ...args], repo.on, { timeout: 120000 });
+  return viaGh.ok ? { ...viaGh, viaHttps: true }
+    : { ...viaGh, err: `SSH failed (${first.err.split("\n")[0]}) and HTTPS through gh failed too: ${viaGh.err}` };
+}
+
 // branch → checkout path for every worktree of the repo (the main one included).
 export function worktreeBranches(repo, ttl = 10000) {
   return cached(`wt:${repo.main}`, ttl, async () => {
@@ -59,16 +76,20 @@ export async function startWork({ repo, branch, task, name, pr, link, base: base
     if (!path) {
       path = `${await worktreeRoot(on)}/${repo.name}/${slug(branch, 80)}`;
       if (pr) {
-        // Detached first: gh then makes the local branch, including for forks.
-        await git(repo.main, ["fetch", "--quiet", "origin"], on, { timeout: 120000 });
-        const add = await git(repo.main, ["worktree", "add", "--detach", path, `origin/${repo.defaultBranch}`], on);
+        // GitHub keeps every PR's head at refs/pull/N/head on the base repo, forks
+        // included: fetch it straight into the branch (no gh pr checkout, whose own
+        // git can't use the HTTPS fallback).
+        const f = await fetchOrigin(repo, [`+refs/pull/${pr}/head:refs/heads/${branch}`]);
+        if (!f.ok) throw new Error(f.err);
+        const add = await git(repo.main, ["worktree", "add", path, branch], on);
         if (!add.ok) throw new Error(add.err);
-        const co = await gh(path, ["pr", "checkout", String(pr), "--branch", branch], on, { timeout: 120000 });
-        if (!co.ok) throw new Error(co.err);
+        await git(repo.main, ["config", `branch.${branch}.remote`, "origin"], on);
+        await git(repo.main, ["config", `branch.${branch}.merge`, `refs/heads/${branch}`], on);
       } else {
         const cfg = await config();
         const base = baseOverride || cfg.base_branch || repo.defaultBranch;
-        await git(repo.main, ["fetch", "--quiet", "origin", base], on, { timeout: 120000 });
+        const f = await fetchOrigin(repo, [base]);
+        if (!f.ok) notify({ title: `Couldn't fetch origin/${base}`, body: `Starting from the last fetched copy. ${f.err.split("\n")[0].slice(0, 200)}`, level: "warning" });
         const exists = (await git(repo.main, ["show-ref", "--verify", "--quiet", `refs/heads/${branch}`], on)).ok;
         const add = await git(repo.main, exists ? ["worktree", "add", path, branch] : ["worktree", "add", "--no-track", "-b", branch, path, `origin/${base}`], on);
         if (!add.ok) throw new Error(add.err);
