@@ -16,11 +16,18 @@ branch, PR and check state. Every panel follows the focused pane's repo.
   (GitHub, Linear, Jira) and unread GitHub notifications. New items get a dot,
   the top bar counts what needs you, and the status bar toasts new ones.
 - **PRs**: mine / review / all, by open / merged / closed. Review in Herdr
-  ("Review here": diff per file, inline threads you can resolve, click a line
+  (Details has Conversation, Files and Checks tabs; Checks groups every check
+  by outcome with logs, watch, rerun failed and fix with agent;
+  "Review here": diff per file, inline threads you can resolve, click a line
   to add a pending comment, reply, then submit the pending comments with
   Comment / Approve / Request changes as one review), or start an agent
   to review, address comments or fix CI in the PR's worktree. Merged or closed
   PRs with a worktree offer "Remove worktree" (and "Clean up" for all of them).
+- **Boards** ("Sprint board" / "Cycle board" in Issues, or the palette): a tab
+  with a Jira board's columns for the active or next sprint (kanban boards show
+  open and recently closed issues), or a Linear team's active cycle by state.
+  Cards open details, start work in a worktree, show their agent, and move
+  between columns (Jira transitions, Linear states). "Only mine" filters.
 - **Issues**: GitHub (this repo), Linear and Jira (assigned to you). "Start in
   worktree" creates a branch named after the issue under `worktrees.directory`
   (from settings.json) and starts an agent with the issue as its task.

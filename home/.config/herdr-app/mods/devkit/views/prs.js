@@ -16,6 +16,11 @@ import { header, iconButton, segmented, button, pill, empty, errorBox, scrollAre
 const FILTERS = [{ id: "mine", label: "Mine" }, { id: "review", label: "Review" }, { id: "all", label: "All" }];
 const STATES = [["open", "Open"], ["merged", "Merged"], ["closed", "Closed"], ["all", "Any state"]];
 
+// Names of a PR's failing checks, from statusCheckRollup (check runs or commit statuses).
+const failingNames = (pr) => (pr.statusCheckRollup ?? [])
+  .filter((c) => ["FAILURE", "ERROR", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED"].includes(String(c.conclusion || c.state || "").toUpperCase()))
+  .map((c) => c.name || c.context || "check");
+
 // Shared with the detail pane and issues: opens an item's conversation beside the terminals.
 export function openDetail(props) {
   run("pane.split", { direction: "right", mod: "devkit", props: { view: "detail", ...props } });
@@ -101,9 +106,12 @@ export default class Prs {
       .when(open, (e) => e
         .child(div().id(`pr-body-${pr.number}`).on_click((_e, cx) => cx.stop_propagation()).cursor_default().ml(19).mt(4).p(10).rounded(6).bg(t.background).border_1().border_color(t.border).max_h(320).overflow_hidden()
           .child(markdown(`pr-md-${pr.number}`, pr.body ?? "", { max: 3000 })))
+        .when(checks === "fail", (e) => e.child(h_flex().pl(19).pt(4).gap(5).items_center().text_size(11).text_color(t.blocked)
+          .child(svg(icon("x")).size(11)).child(div().flex_1().min_w(0).truncate().child(`Failing: ${failingNames(pr).join(", ")}`))))
         .when(live, (e) => e.child(div().pl(19).pt(4).child(agentPicker(`pr-ag-${pr.number}`, this.agents))))
         .child(h_flex().pl(19).pt(4).gap(5).flex_wrap()
           .when(Boolean(work), (e) => e.child(button(`pr-go-${pr.number}`, work?.agent ? "Go to agent" : "Go to space", () => goTo(work), { glyph: "agent", primary: true })))
+          .when(checks !== "none", (e) => e.child(button(`pr-checks-${pr.number}`, "Checks", () => openDetail({ source: "github", kind: "pr", tab: "checks", root: this.repo.root, on: this.repo.on, number: pr.number, title: pr.title, url: pr.url, body: pr.body }), { glyph: "ci", primary: checks === "fail" && !work })))
           .child(button(`pr-detail-${pr.number}`, "Details", () => openDetail({ source: "github", kind: "pr", root: this.repo.root, on: this.repo.on, number: pr.number, title: pr.title, url: pr.url, body: pr.body }), { glyph: "detail", primary: !live }))
           .when(live, (e) => e.child(button(`pr-rv-${pr.number}`, "Review here", () => openDetail({ source: "github", kind: "pr", tab: "files", root: this.repo.root, on: this.repo.on, number: pr.number, title: pr.title, url: pr.url, body: pr.body }), { glyph: "diff" })))
           .child(button(`pr-web-${pr.number}`, "Open", () => openUrl(pr.url), { glyph: "external" }))

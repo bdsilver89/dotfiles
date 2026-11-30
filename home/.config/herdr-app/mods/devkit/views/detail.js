@@ -9,13 +9,17 @@ import { threadOf } from "../lib/github.js";
 import { linearComments, jiraComments } from "../lib/trackers.js";
 import { header, iconButton, markdown, scrollArea, errorBox, pill, segmented, str } from "../lib/ui.js";
 import PrReview from "./review.js";
+import PrChecks from "./checks.js";
 
 const REVIEW = { APPROVED: "approved", CHANGES_REQUESTED: "requested changes", COMMENTED: "reviewed", DISMISSED: "review dismissed" };
 
 export default class Detail {
   init(p, cx) {
-    this.p = p; this.item = { title: p.title, body: p.body ?? "", url: p.url, entries: [] }; this.tab = p.tab === "files" ? "files" : "conversation";
-    if (p.source === "github" && p.kind === "pr") { this.review = new PrReview(p); this.review.init(cx); }
+    this.p = p; this.item = { title: p.title, body: p.body ?? "", url: p.url, entries: [] }; this.tab = ["files", "checks"].includes(p.tab) ? p.tab : "conversation";
+    if (p.source === "github" && p.kind === "pr") {
+      this.review = new PrReview(p); this.review.init(cx);
+      this.checks = new PrChecks(p); this.checks.init(cx);
+    }
     this.load(cx);
     cx.timer.every(60000, (cx) => { if (window()?.visible !== false) this.load(cx, true); });
   }
@@ -68,11 +72,13 @@ export default class Detail {
     return v_flex().size_full().min_h(0).bg(t.background).text_color(t.foreground)
       .child(header(ref,
         iconButton("dt-web", "external", "Open in browser", () => openUrl(it.url)),
-        iconButton("dt-refresh", "refresh", "Refresh", (_e, cx) => { this.load(cx, true); this.review?.load(cx, true); }, { busy: this.loading })))
+        iconButton("dt-refresh", "refresh", "Refresh", (_e, cx) => { this.load(cx, true); this.review?.load(cx, true); this.checks?.load(cx, true); }, { busy: this.loading })))
       .when(Boolean(this.review), (e) => e.child(segmented("dt-tab", [{ id: "conversation", label: "Conversation", count: it.entries.length },
-        { id: "files", label: "Files", count: this.review.files?.length ?? null }], this.tab, (v, cx) => { this.tab = v; cx.notify(); })))
+        { id: "files", label: "Files", count: this.review.files?.length ?? null },
+        { id: "checks", label: this.checks.failing() ? `Checks · ${this.checks.failing()} failing` : "Checks", count: this.checks.checks?.length ?? null }], this.tab, (v, cx) => { this.tab = v; cx.notify(); })))
       .when(this.tab === "files" && Boolean(this.review), (e) => e.child(this.review.render(_cx, (cx) => this.load(cx, true))))
-      .when(this.tab !== "files" || !this.review, (e) => e.child(scrollArea("dt-body", [
+      .when(this.tab === "checks" && Boolean(this.checks), (e) => e.child(this.checks.render(_cx)))
+      .when(this.tab === "conversation" || !this.review, (e) => e.child(scrollArea("dt-body", [
         v_flex().px(14).pt(12).gap(6)
           .child(div().text_size(16).font_semibold().child(it.title ?? ""))
           .child(h_flex().gap(8).items_center().text_size(11.5).text_color(t.dim)

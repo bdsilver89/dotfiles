@@ -129,3 +129,29 @@ export async function jiraComments(key) {
   const data = await readJson(await fetch(url, { headers: jiraAuth(email, token) }), "Jira", url);
   return (data.comments ?? []).map((c) => ({ author: c.author?.displayName ?? "someone", at: c.created, body: adfText(c.body).trim() }));
 }
+
+// Jira credentials from config, or throws with what's missing.
+export async function jiraCreds() {
+  const j = (await config()).jira ?? {};
+  const [email, token] = await Promise.all([secret(j.email), secret(j.token)]);
+  if (!j.site || !email || !token) throw new Error("Jira isn't set up: add the site, email and API token in Setup.");
+  return { site: jiraOrigin(j.site), email, token };
+}
+
+// One Jira REST call: GET by default, JSON in and out. Transitions answer 204 with no body.
+export async function jira(path, { method = "GET", body } = {}) {
+  const { site, email, token } = await jiraCreds();
+  const url = `${site}${path}`;
+  const r = await fetch(url, { method, headers: { ...jiraAuth(email, token), ...(body ? { "Content-Type": "application/json" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  if (r.status === 204) return null;
+  return readJson(r, "Jira", url);
+}
+
+// One Linear GraphQL call with the configured key.
+export async function linear(query, variables = {}) {
+  const token = await secret((await config()).linear?.token);
+  if (!token) throw new Error("Linear isn't set up: add an API key in Setup.");
+  const r = await post("https://api.linear.app/graphql", { Authorization: token }, { query, variables });
+  if (r.errors?.length) throw new Error(`Linear: ${r.errors[0].message}`);
+  return r.data;
+}

@@ -29,6 +29,12 @@
       "words": "panel sidebar"
     },
     {
+      "title": "Developer: board",
+      "command": "devkit.board",
+      "group": "Developer",
+      "words": "jira sprint linear cycle kanban scrum"
+    },
+    {
       "title": "Developer: inbox",
       "command": "devkit.inbox",
       "group": "Developer",

@@ -14,6 +14,7 @@ import { workOn, goTo, workBadge, linkKey } from "../lib/links.js";
 import { installedAgents, agentPicker } from "../lib/agents.js";
 import { header, iconButton, segmented, button, pill, empty, errorBox, scrollArea, searchInput, newInput, markdown, filterRow, str } from "../lib/ui.js";
 import { openDetail } from "./prs.js";
+import { openBoard } from "./board.js";
 
 const SETUP = {
   linear: "Linear isn't connected yet. Add a personal API key in Setup.",
@@ -143,7 +144,9 @@ export default class Issues {
     const section = (label, list) => h_flex().flex_none().px(14).pt(8).pb(2).gap(6).text_size(10.5).font_semibold().text_color(t.dim)
       .child(label.toUpperCase()).child(div().font_medium().child(String(list.length)));
     return v_flex().size_full().min_h(0).text_color(t.foreground)
-      .child(header("Issues", iconButton("is-refresh", "refresh", "Refresh", (_e, cx) => this.load(cx, true), { busy: this.loading })))
+      .child(header("Issues",
+        this.source !== "github" ? button("is-board", this.source === "jira" ? "Sprint board" : "Cycle board", () => openBoard(this.source), { glyph: "columns" }) : null,
+        iconButton("is-refresh", "refresh", "Refresh", (_e, cx) => this.load(cx, true), { busy: this.loading })))
       .child(segmented("is-source", sources, this.source, (s, cx) => { this.source = s; this.load(cx); cx.notify(); }))
       .child(h_flex().gap(0)
         .child(filterRow("is-state", [["open", "Open"], ["closed", "Closed"]], this.state, (v, cx) => { this.state = v; this.expanded = null; this.load(cx); cx.notify(); }))

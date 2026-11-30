@@ -10,6 +10,7 @@ import { PANELS, showPanel, togglePanel } from "../lib/panels.js";
 import { checkColor, rollup } from "../lib/ui.js";
 import { openSetup } from "./setup.js";
 import { runPending } from "../lib/confirm.js";
+import { openBoard } from "./board.js";
 
 export default class Status {
   init(_p, cx) {
@@ -21,6 +22,7 @@ export default class Status {
         if (c === "toggle") togglePanel();
         else if (c === "setup") openSetup();
         else if (c === "pending") await runPending();
+        else if (c === "board") openBoard();
         else if (c === "reload") { run("layout.switch", { name: "main" }); run("layout.switch", { name: "developer" }); }
         else if (PANELS.some((p) => p.id === c)) showPanel(c, { toggle: false });
         cx.notify();
