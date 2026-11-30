@@ -4,13 +4,13 @@
 // props: { source: "jira" | "linear" }.
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { theme, window, shared, setShared, notify, run } from "../lib/host.js";
+import { theme, window, shared, setShared, notify, run, openOverlay } from "../lib/host.js";
 import { location, repoInfo, openUrl, icon } from "../lib/ctx.js";
 import { jiraBoards, jiraSprints, jiraBoard, jiraMoves, jiraMove, linearTeams, linearBoard, linearMoves, linearMove } from "../lib/boards.js";
 import { linearReady, jiraReady } from "../lib/trackers.js";
 import { startWork, slug } from "../lib/work.js";
 import { workOn, goTo, workBadge, linkKey } from "../lib/links.js";
-import { header, iconButton, segmented, button, pill, empty, errorBox, scrollArea, str } from "../lib/ui.js";
+import { header, iconButton, segmented, button, pill, empty, errorBox, scrollArea, str, searchInput, newInput } from "../lib/ui.js";
 import { openDetail } from "./prs.js";
 import { openSetup } from "./setup.js";
 
@@ -24,6 +24,9 @@ const remember = (key, v) => setShared(`devkit.board.${key}`, v);
 export default class Board {
   init(p, cx) {
     this.source = p.source === "linear" ? "linear" : "jira"; this.mine = false; this.selected = null; this.moves = null;
+    this.query = ""; this.filter = newInput("Filter cards: key, title, assignee, type, status", this, "typing");
+    this.filter.on("change", (_e, cx) => { this.query = this.filter.value().trim().toLowerCase(); cx.notify(); });
+    this.pickedAt = shared(`devkit.board.${this.source}.picked`)?.at ?? 0;
     this.load(cx);
     cx.timer.every(60000, (cx) => { if (window()?.visible !== false) this.loadBoard(cx); });
   }
@@ -39,8 +42,9 @@ export default class Board {
         if (source === "jira") this.boards = await jiraBoards();
         else { const r = await linearTeams(); this.me = r.me; this.boards = r.teams; }
         if (this.source !== source) return;
-        const want = pick(`${source}.board`);
-        await this.choose(this.boards.find((b) => b.id === want) ?? this.boards[0] ?? null, cx);
+        const want = pick(`${source}.board`), picked = pick(`${source}.picked`);
+        // The remembered board may come from a search, beyond the first page of boards.
+        await this.choose(this.boards.find((b) => b.id === want) ?? (picked?.id === want ? picked : null) ?? this.boards[0] ?? null, cx);
       } catch (e) { this.error = String(e?.message ?? e).slice(0, 400); }
       finally { cx.notify(); }
     });
@@ -143,10 +147,24 @@ export default class Board {
       }));
   }
 
-  render(_cx) {
+  // A board chosen in the picker popup (shared state) replaces this one.
+  followPicker(cx) {
+    const picked = pick(`${this.source}.picked`);
+    if (!picked || picked.at <= this.pickedAt) return;
+    this.pickedAt = picked.at;
+    if (picked.id !== this.board?.id) cx.spawn(async (cx) => { await this.choose(picked, cx); cx.notify(); });
+  }
+
+  matches(card) {
+    if (this.mine && !card.mine) return false;
+    return !this.query || [card.key, card.title, card.assignee, card.type, card.status, card.priority].map(str).join(" ").toLowerCase().includes(this.query);
+  }
+
+  render(cx) {
+    this.followPicker(cx);
     const t = theme(), cols = this.data?.columns ?? [];
-    const visible = cols.map((c) => ({ ...c, cards: this.mine ? c.cards.filter((x) => x.mine) : c.cards }));
-    const total = visible.reduce((n, c) => n + c.cards.length, 0);
+    const visible = cols.map((c) => ({ ...c, cards: c.cards.filter((x) => this.matches(x)) }));
+    const total = visible.reduce((n, c) => n + c.cards.length, 0), all = cols.reduce((n, c) => n + c.cards.length, 0);
     const sprintInfo = this.sprint ? `${this.sprint.state === "active" ? "Active" : "Next"}: ${this.sprint.name}` : this.board?.cycle ? `Cycle ${this.board.cycle.number}${this.board.cycle.name ? ` · ${this.board.cycle.name}` : ""}` : this.board ? (this.source === "linear" ? "No active cycle: open issues" : "No sprint: open and recently closed issues") : "";
     return v_flex().size_full().min_h(0).bg(t.canvas).text_color(t.foreground)
       .child(header(this.board ? `Board · ${this.board.name}` : "Board",
@@ -156,9 +174,15 @@ export default class Board {
           .on_click((_e, cx) => { this.mine = !this.mine; cx.notify(); }).child("Only mine"),
         iconButton("bd-refresh", "refresh", "Refresh", (_e, cx) => this.loadBoard(cx, true), { busy: this.loading })))
       .child(div().w(360).child(segmented("bd-src", [{ id: "jira", label: "Jira" }, { id: "linear", label: "Linear" }], this.source,
-        (s, cx) => { if (s !== this.source) { this.source = s; setShared("devkit.board.source", s); this.load(cx); } })))
-      .when(Boolean(this.boards?.length), (e) => e.child(this.chips("bd-boards", this.boards, this.board?.id, this.source === "jira" ? "Board" : "Team",
-        (b, cx) => cx.spawn(async (cx) => { await this.choose(b, cx); cx.notify(); }))))
+        (s, cx) => { if (s !== this.source) { this.source = s; this.pickedAt = pick(`${s}.picked`)?.at ?? 0; setShared("devkit.board.source", s); this.load(cx); } })))
+      .when(!this.notReady, (e) => e.child(h_flex().flex_none().px(12).pt(2).gap(8).items_center()
+        .child(h_flex().id("bd-pick").flex_none().h(28).px(10).gap(6).items_center().rounded(7).cursor_pointer().border_1().border_color(t.border).bg(t.background)
+          .hover((s) => s.border_color(t.accent)).text_size(12)
+          .on_click(() => openOverlay({ mod: "devkit", kind: "popup", width: 380, height: 420, props: { view: "boardpicker", source: this.source } }))
+          .child(div().text_color(t.dim).child(this.source === "jira" ? "Board" : "Team"))
+          .child(div().max_w(260).truncate().font_semibold().child(str(this.board?.name ?? "Choose…")))
+          .child(svg(icon("chevron-down")).size(11).text_color(t.dim)))
+        .child(div().flex_1().child(searchInput(this.filter, this.typing).mx(0).mt(0)))))
       .when(this.sprints.length > 0, (e) => e.child(this.chips("bd-sprints", this.sprints.map((s) => ({ ...s, name: `${s.name}${s.state === "active" ? " (active)" : ""}` })), this.sprint?.id, "Sprint",
         (s, cx) => { this.sprint = this.sprints.find((x) => x.id === s.id); remember(`jira.sprint.${this.board.id}`, s.id); this.data = null; this.loadBoard(cx); cx.notify(); })))
       .when(Boolean(this.notReady), (e) => e.child(empty(`${this.source === "jira" ? "Jira" : "Linear"} isn't connected yet.`, button("bd-setup", "Set up", () => openSetup(), { primary: true, glyph: "settings" }))))
@@ -169,8 +193,8 @@ export default class Board {
           .child(h_flex().h(34).flex_none().px(10).gap(6).items_center().border_b(1).border_color(t.border)
             .child(div().text_size(12).font_semibold().truncate().child(str(c.name))).child(div().text_size(11).text_color(t.dim).child(String(c.cards.length))))
           .child(c.cards.length ? div().flex_1().min_h(0).pt(6).flex().flex_col().child(scrollArea(`bd-col-${i}`, c.cards.map((x) => this.card(x, t))))
-            : div().p(12).text_size(11).text_color(t.dim).child(this.mine ? "Nothing of yours" : "Empty")))))))
+            : div().p(12).text_size(11).text_color(t.dim).child(this.query || this.mine ? "No matches" : "Empty")))))))
       .when(cols.length > 0, (e) => e.child(div().flex_none().px(14).py(5).text_size(10.5).text_color(t.dim).border_t(1).border_color(t.border)
-        .child(`${total} issue${total === 1 ? "" : "s"} · click a card for details, start work, or move it`)));
+        .child(`${total === all ? total : `${total} of ${all}`} issue${all === 1 ? "" : "s"} · click a card for details, start work, or move it`)));
   }
 }

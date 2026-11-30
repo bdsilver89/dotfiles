@@ -27,7 +27,10 @@ branch, PR and check state. Every panel follows the focused pane's repo.
   with a Jira board's columns for the active or next sprint (kanban boards show
   open and recently closed issues), or a Linear team's active cycle by state.
   Cards open details, start work in a worktree, show their agent, and move
-  between columns (Jira transitions, Linear states). "Only mine" filters.
+  between columns (Jira transitions, Linear states). The board button opens a
+  picker: recent boards first, and typing searches every Jira board by name on
+  the server (Linear: your teams). The filter box narrows cards by key, title,
+  assignee, type or status; "Only mine" shows yours.
 - **Issues**: GitHub (this repo), Linear and Jira (assigned to you). "Start in
   worktree" creates a branch named after the issue under `worktrees.directory`
   (from settings.json) and starts an agent with the issue as its task.
