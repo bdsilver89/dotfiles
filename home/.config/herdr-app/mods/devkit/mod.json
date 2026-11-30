@@ -1,0 +1,62 @@
+{
+  "place": "none",
+  "palette": [
+    {
+      "title": "Developer layout",
+      "command": "layout.switch",
+      "args": {
+        "name": "developer"
+      },
+      "group": "Developer",
+      "words": "devkit orca layout"
+    },
+    {
+      "title": "Developer: set up integrations",
+      "command": "devkit.setup",
+      "group": "Developer",
+      "words": "tokens linear jira slack github keychain configure"
+    },
+    {
+      "title": "Developer: toggle side panel",
+      "command": "devkit.toggle",
+      "group": "Developer",
+      "words": "panel sidebar"
+    },
+    {
+      "title": "Developer: files",
+      "command": "devkit.files",
+      "group": "Developer",
+      "words": "tree explorer"
+    },
+    {
+      "title": "Developer: changes",
+      "command": "devkit.changes",
+      "group": "Developer",
+      "words": "diff git stage commit"
+    },
+    {
+      "title": "Developer: pull requests",
+      "command": "devkit.prs",
+      "group": "Developer",
+      "words": "pr github review"
+    },
+    {
+      "title": "Developer: issues",
+      "command": "devkit.issues",
+      "group": "Developer",
+      "words": "github linear jira tickets"
+    },
+    {
+      "title": "Developer: CI",
+      "command": "devkit.ci",
+      "group": "Developer",
+      "words": "checks actions workflow runs"
+    },
+    {
+      "title": "Developer: Slack",
+      "command": "devkit.slack",
+      "group": "Developer",
+      "words": "messages mentions"
+    }
+  ]
+}

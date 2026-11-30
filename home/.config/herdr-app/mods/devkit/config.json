@@ -1,0 +1,20 @@
+{
+  "agent": null,
+  "base_branch": null,
+  "editor": ["nvim"],
+  "linear": {
+    "token": { "env": "LINEAR_API_KEY" },
+    "limit": 50
+  },
+  "jira": {
+    "site": null,
+    "email": { "env": "JIRA_EMAIL" },
+    "token": { "env": "JIRA_API_TOKEN" },
+    "jql": "assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC",
+    "limit": 50
+  },
+  "slack": {
+    "token": { "env": "SLACK_TOKEN" },
+    "channels": []
+  }
+}

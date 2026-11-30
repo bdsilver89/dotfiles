@@ -1,0 +1,72 @@
+// Bottom bar: machine, branch (ahead/behind), this branch's PR and its checks,
+// agents needing you. Also receives devkit.* commands.
+import { div, svg } from "gpui-kit";
+import { h_flex } from "gpui-base";
+import { theme, agents, nextCommand, checking, window, run } from "herdr";
+import { location, locationKey, repoInfo, icon } from "../lib/ctx.js";
+import { currentPr, aheadBehind } from "../lib/github.js";
+import { PANELS, showPanel, togglePanel } from "../lib/panels.js";
+import { checkColor, rollup } from "../lib/ui.js";
+import { openSetup } from "./setup.js";
+import { runPending } from "../lib/confirm.js";
+
+export default class Status {
+  init(_p, cx) {
+    this.repo = null; this.pr = null; this.ab = null; this.key = null;
+    if (checking()) return;
+    cx.spawn(async (cx) => {
+      for (;;) {
+        const c = await nextCommand();
+        if (c === "toggle") togglePanel();
+        else if (c === "setup") openSetup();
+        else if (c === "pending") await runPending();
+        else if (PANELS.some((p) => p.id === c)) showPanel(c, { toggle: false });
+        cx.notify();
+      }
+    });
+    cx.timer.every(30000, (cx) => { if (window()?.visible !== false) this.refresh(cx, true); });
+  }
+
+  refresh(cx, poll = false) {
+    const key = locationKey();
+    if (!poll && key === this.key) return;
+    this.key = key;
+    const { cwd, on } = location();
+    cx.spawn(async (cx) => {
+      const repo = await repoInfo(cwd, on).catch(() => null);
+      if (this.key !== key) return;
+      this.repo = repo;
+      const [pr, ab] = await Promise.all([currentPr(repo).catch(() => null), repo?.branch ? aheadBehind(repo).catch(() => null) : null]);
+      if (this.key !== key) return;
+      this.pr = pr; this.ab = ab;
+      cx.notify();
+    });
+  }
+
+  chip(id, glyph, text, color, onClick, tip) {
+    const t = theme();
+    return h_flex().id(id).h(20).px(6).gap(5).items_center().rounded(5).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .when(Boolean(tip), (e) => e.tooltip(tip)).on_click(onClick)
+      .child(svg(icon(glyph)).size(12).when(Boolean(color), (e) => e.text_color(color))).child(text);
+  }
+
+  render(cx) {
+    this.refresh(cx);
+    const t = theme(), { space } = location(), list = agents(), needs = list.filter((a) => a.status === "blocked").length;
+    const repo = this.repo, pr = this.pr, ab = this.ab;
+    const checks = pr ? rollup(pr.statusCheckRollup) : null;
+    const ciGlyph = checks === "pass" ? "check" : checks === "fail" ? "x" : "dot";
+    return h_flex().size_full().px(10).gap(6).items_center().bg(t.chrome).border_t(1).border_color(t.border).text_size(11.5).text_color(t.muted)
+      .child(this.chip("st-machine", space?.machine ? "server" : "monitor", space?.machine ?? "local", null, () => {}))
+      .when(Boolean(repo?.branch), (e) => e.child(this.chip("st-branch", "branch",
+        `${repo.branch}${ab && (ab.ahead || ab.behind) ? `  ↑${ab.ahead} ↓${ab.behind}` : ""}`, null, () => showPanel("changes", { toggle: false }), `${repo.name} · show changes`)))
+      .when(Boolean(pr), (e) => e.child(this.chip("st-pr", "pr", `#${pr.number}${pr.isDraft ? " draft" : ""}`, pr.reviewDecision ? checkColor(pr.reviewDecision) : t.accent,
+        () => showPanel("prs", { toggle: false }), pr.title)))
+      .when(Boolean(pr) && checks !== "none", (e) => e.child(this.chip("st-ci", ciGlyph, checks, checkColor(checks), () => showPanel("ci", { toggle: false }), "Checks for this PR")))
+      .child(h_flex().gap(5).items_center().px(4).child(div().size(6).rounded(3).bg(list.some((a) => a.status === "working") ? t.working : t.dim))
+        .child(`${list.length} ${list.length === 1 ? "agent" : "agents"}`)
+        .when(needs > 0, (e) => e.child(div().text_color(t.blocked).child(`· ${needs} need${needs === 1 ? "s" : ""} you`))))
+      .child(div().flex_1())
+      .child(div().id("st-palette").pl(6).text_color(t.dim).cursor_pointer().hover((s) => s.text_color(t.foreground)).on_click(() => run("app.palette")).child("⌘⇧P"));
+  }
+}

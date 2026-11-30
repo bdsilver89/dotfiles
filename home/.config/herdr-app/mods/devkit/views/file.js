@@ -1,0 +1,33 @@
+// A read-only file as a pane: props { path, on }.
+import { div } from "gpui-kit";
+import { v_flex, Editor } from "gpui-base";
+import { theme, settings, readTextFile } from "herdr";
+import { header, iconButton } from "../lib/ui.js";
+import { codeState, editFile, isMarkdown, preview } from "./files.js";
+
+export default class FileView {
+  init(p, cx) { this.p = p; this.load(cx); }
+  close() { this.code?.release(); }
+
+  load(cx) {
+    cx.spawn(async (cx) => {
+      const text = await readTextFile(this.p.path, { on: this.p.on }).catch(() => null);
+      this.code?.release(); this.code = null;
+      if (text === null) this.error = "Cannot read this file";
+      else if (text.includes("\0")) this.error = "Binary file";
+      else { this.error = null; this.text = text; this.code = codeState(this.p.path, text); }
+      cx.notify();
+    });
+  }
+
+  render(_cx) {
+    const t = theme(), path = this.p.path ?? "";
+    return v_flex().size_full().min_h(0).bg(t.background).text_color(t.foreground)
+      .child(header(path.split("/").pop(),
+        isMarkdown(path) ? iconButton("fp-md", this.source ? "detail" : "file", this.source ? "Rendered" : "Source", (_e, cx) => { this.source = !this.source; cx.notify(); }) : null,
+        iconButton("fp-edit", "edit", "Edit in a split", () => editFile(path, path.replace(/\/[^/]*$/, ""))),
+        iconButton("fp-refresh", "refresh", "Reload", (_e, cx) => this.load(cx))))
+      .child(preview("fp-preview", path, this.text, this.code, this.source)
+        ?? div().p(12).text_size(12).text_color(t.dim).child(this.error ?? "Loading…"));
+  }
+}

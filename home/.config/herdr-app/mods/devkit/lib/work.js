@@ -1,0 +1,108 @@
+// Starting work the way Orca does: an issue or PR becomes a worktree, a space on
+// it, and an agent there with the task as its first message.
+import { run, spaces, panes, readTextFile, appHome, home, notify } from "herdr";
+import { git, gh, sh, config, invalidate, cached } from "./ctx.js";
+import { pickedArgv } from "./agents.js";
+import { remember } from "./links.js";
+
+export const slug = (text, max = 48) => text.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase()
+  .replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, max).replace(/-+$/, "") || "work";
+
+async function worktreeRoot(on) {
+  let dir = "~/.herdr/worktrees";
+  try { dir = JSON.parse((await readTextFile(`${appHome()}/settings.json`)) ?? "{}")?.worktrees?.directory ?? dir; } catch {}
+  let userHome = home();
+  if (on) { const r = await sh("sh", ["-c", "printf %s \"$HOME\""], { on }); if (r.ok) userHome = r.out; }
+  return dir.replace(/^~(?=$|\/)/, userHome).replace(/\/+$/, "");
+}
+
+// The space already showing a folder, if any.
+function spaceAt(path, on) {
+  const all = panes();
+  return spaces().find((s) => (s.machine ?? null) === (on ?? null) && (() => {
+    const tabs = new Set(s.tabs.map((t) => t.id));
+    const at = all.find((p) => tabs.has(p.tab) && p.cwd)?.cwd || s.folder;
+    return at === path || at?.startsWith(path + "/");
+  })());
+}
+
+// branch → checkout path for every worktree of the repo (the main one included).
+export function worktreeBranches(repo, ttl = 10000) {
+  return cached(`wt:${repo.main}`, ttl, async () => {
+    const list = await git(repo.main, ["worktree", "list", "--porcelain"], repo.on), out = new Map();
+    for (const block of list.out.split(/\n\n+/)) {
+      const path = /^worktree (.+)$/m.exec(block)?.[1], branch = /^branch refs\/heads\/(.+)$/m.exec(block)?.[1];
+      if (path && branch) out.set(branch, path);
+    }
+    return out;
+  });
+}
+
+export async function existingCheckout(repo, branch) {
+  const list = await git(repo.main, ["worktree", "list", "--porcelain"], repo.on);
+  for (const block of list.out.split(/\n\n+/)) {
+    const path = /^worktree (.+)$/m.exec(block)?.[1];
+    if (path && block.includes(`\nbranch refs/heads/${branch}`)) return path;
+  }
+  return null;
+}
+
+// Opens an agent on `task`: in an existing checkout of `branch`, else in a new
+// worktree made from origin/<base> (or by `gh pr checkout` for a PR).
+// `link` (a links.js key) records the branch, so the item shows its agent.
+export async function startWork({ repo, branch, task, name, pr, link }) {
+  const on = repo.on, argv = await pickedArgv(on);
+  if (link) remember(link, { branch, on });
+  try {
+    let path = await existingCheckout(repo, branch);
+    if (!path) {
+      path = `${await worktreeRoot(on)}/${repo.name}/${slug(branch, 80)}`;
+      if (pr) {
+        // Detached first: gh then makes the local branch, including for forks.
+        await git(repo.main, ["fetch", "--quiet", "origin"], on, { timeout: 120000 });
+        const add = await git(repo.main, ["worktree", "add", "--detach", path, `origin/${repo.defaultBranch}`], on);
+        if (!add.ok) throw new Error(add.err);
+        const co = await gh(path, ["pr", "checkout", String(pr), "--branch", branch], on, { timeout: 120000 });
+        if (!co.ok) throw new Error(co.err);
+      } else {
+        const cfg = await config();
+        const base = cfg.base_branch || repo.defaultBranch;
+        await git(repo.main, ["fetch", "--quiet", "origin", base], on, { timeout: 120000 });
+        const exists = (await git(repo.main, ["show-ref", "--verify", "--quiet", `refs/heads/${branch}`], on)).ok;
+        const add = await git(repo.main, exists ? ["worktree", "add", path, branch] : ["worktree", "add", "--no-track", "-b", branch, path, `origin/${base}`], on);
+        if (!add.ok) throw new Error(add.err);
+      }
+      invalidate(`repo:`);
+    }
+    const shown = spaceAt(path, on);
+    if (shown) run("tab.new", { space: shown.id, name, argv, task, folder: path });
+    else run("space.new", { name: name ?? branch, folder: path, machine: on ?? "", argv, task });
+    return path;
+  } catch (e) {
+    notify({ title: "Couldn't start work", body: String(e?.message ?? e).slice(0, 400), level: "error" });
+    return null;
+  }
+}
+
+// An agent on `task` in a new tab of the current space, no worktree.
+export async function startHere({ task, name, folder, on, link }) {
+  const space = spaces().find((s) => s.active);
+  if (link && space) remember(link, { space: space.id, tabName: name, on });
+  run("tab.new", { name, argv: await pickedArgv(on), task, folder });
+}
+
+// Closes the spaces on a branch's worktree, removes the checkout (refusing if
+// it has uncommitted changes) and deletes the branch if it's merged.
+export async function removeWorktree(repo, branch) {
+  const on = repo.on, path = await existingCheckout(repo, branch);
+  if (!path) return notify({ title: "No worktree", body: `${branch} isn't checked out in a worktree.`, level: "info" });
+  if (path === repo.main) return notify({ title: "Not removed", body: `${branch} is checked out in the main checkout.`, level: "warning" });
+  const dirty = await git(path, ["status", "--porcelain"], on);
+  if (dirty.out) return notify({ title: "Not removed", body: `${path} has uncommitted changes.`, level: "warning" });
+  for (let s; (s = spaceAt(path, on));) { run("space.close", { id: s.id, confirmed: true }); if (spaceAt(path, on) === s) break; }
+  const rm = await git(repo.main, ["worktree", "remove", path], on);
+  if (!rm.ok) return notify({ title: "Couldn't remove worktree", body: rm.err.slice(0, 300), level: "error" });
+  const del = await git(repo.main, ["branch", "-d", branch], on);
+  invalidate("repo:"); invalidate("wt:");
+  notify({ title: "Worktree removed", body: del.ok ? `${branch} deleted too.` : `Kept branch ${branch} (${del.err.split("\n")[0]}).`, level: "success" });
+}
