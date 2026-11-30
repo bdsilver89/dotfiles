@@ -11,9 +11,19 @@ exclude = [
     ".config/nvim",
     ".config/shell",
     ".pi",
+    ".config/herdr-app",
 ]
+
+# Herdr owns ~/.config/herdr-app (shipped mods, state, other layouts), so only
+# our own layouts, themes and mods are linked into it, one entry each.
+[dotfile_groups.herdr-app]
+root = "home/.config/herdr-app"
+target = "~/.config/herdr-app"
+mode = "symlink-each"
+exclude = ["mods"]
 
 [dotfiles]
 "~/.config/nvim" = { source = "home/.config/nvim", mode = "symlink" }
 "~/.config/shell" = { source = "home/.config/shell", mode = "symlink" }
 "~/.pi" = { source = "home/.pi", mode = "symlink" }
+"~/.config/herdr-app/mods/devkit" = { source = "home/.config/herdr-app/mods/devkit", mode = "symlink" }
