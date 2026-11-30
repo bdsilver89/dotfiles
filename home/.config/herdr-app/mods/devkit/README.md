@@ -22,7 +22,11 @@ columns for the sprint view; pick the board from its button, with search).
 mine** (`a`, remembered) keeps issues assigned to you in views that show
 everyone's, such as a Jira sprint or a JQL view.
 
-Selecting an item opens a drawer: Start (a composer to confirm agent, worktree
+**New issue** (`n`) creates a GitHub issue in this space's repo, a Jira issue
+(project and type, remembered) or a Linear issue (team).
+
+Selecting an item opens a drawer: comment (`c`, at the bottom), Assign me,
+Priority (Jira's list, Linear's levels), Close issue, Start (a composer to confirm agent, worktree
 or this checkout, branch, base and task), Go to agent, Address comments / Fix
 CI for PRs, Move (Jira transitions, Linear states), Open, Pane, and the full
 details (PRs: Conversation, Files with inline review, Checks).
@@ -35,7 +39,8 @@ filter, `a` only mine, `1`-`9` views, `[` `]` source, `b` list/board, `w` has wo
 ## Side panel
 
 For the branch you're on: **Changes** (working / staged / vs base, stage,
-split diffs, commit), **Files** (gitignore-aware tree, previews, Markdown),
+split diffs, commit; click a diff line to leave a note, then **Send to agent**
+delivers all notes, with file:line and code, to the agent on that branch), **Files** (gitignore-aware tree, previews, Markdown),
 **CI** (this branch's runs, logs, rerun, fix with agent) and **Slack**. The
 status bar names the branch, the issue it was started for, its PR and checks.
 

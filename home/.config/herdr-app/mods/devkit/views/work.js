@@ -16,6 +16,8 @@ import { openDetail } from "../lib/open.js";
 import { iconButton, button, pill, empty, errorBox, scrollArea, checkColor, newInput, str } from "../lib/ui.js";
 import Detail from "./detail.js";
 import { openStart } from "./start.js";
+import { openNewIssue } from "./newissue.js";
+import { comment, assignToMe, priorities, setPriority } from "../lib/issueops.js";
 import { openSetup } from "./setup.js";
 
 const STATE = "devkit.work";
@@ -33,6 +35,8 @@ export default class Work {
     this.filter.on("change", (_e, cx) => { this.query = this.filter.value().trim().toLowerCase(); cx.notify(); });
     this.filter.on("submit", (_e, cx) => { this.handle.focus(); cx.notify(); });
     this.handle = cx.focus_handle();
+    this.commentInput = newInput("Comment…  (Enter to post)", this, "typingComment");
+    this.commentInput.on("submit", (_e, cx) => this.postComment(cx));
     this.switchSource(this.source, cx);
     cx.timer.every(60000, (cx) => { if (window()?.visible !== false) this.load(cx); });
     if (checking()) return;
@@ -125,6 +129,29 @@ export default class Work {
     cx.notify();
   }
 
+  // One change at the source, then the item and its drawer reload.
+  act(label, fn, cx) {
+    if (this.acting) return;
+    this.acting = label; cx.notify();
+    cx.spawn(async (cx) => {
+      try { await fn(); notify({ title: label, level: "success", timeout: 2500 }); this.drawer?.load?.(cx, true); this.load(cx, true); }
+      catch (e) { notify({ title: `${label} failed`, body: String(e?.message ?? e).slice(0, 300), level: "error" }); }
+      finally { this.acting = null; this.prios = null; cx.notify(); }
+    });
+  }
+
+  postComment(cx) {
+    const item = this.selectedItem(), text = this.commentInput.value().trim();
+    if (!item || !text) return;
+    this.act(`Commented on ${item.key}`, async () => { await comment(item, text); this.commentInput.set_value(""); }, cx);
+  }
+
+  loadPriorities(item, cx) {
+    this.prios = [];
+    cx.spawn(async (cx) => { this.prios = await priorities(item).catch(() => []); cx.notify(); });
+    cx.notify();
+  }
+
   // Closes the item at its source: Jira's Done transition, Linear's completed
   // state, or `gh issue close`.
   closeIssue(item, cx) {
@@ -158,8 +185,8 @@ export default class Work {
 
   // Keyboard. Plain letters only: chords with ⌘/Ctrl/Alt belong to Herdr.
   key(e, cx) {
-    if (this.typing) {
-      if (e.key === "escape") { this.filter.blur(); this.handle.focus(); cx.stop_propagation(); cx.notify(); }
+    if (this.typing || this.typingComment) {
+      if (e.key === "escape") { this.filter.blur(); this.commentInput.blur(); this.handle.focus(); cx.stop_propagation(); cx.notify(); }
       return;
     }
     if (e.modifiers?.platform || e.modifiers?.control || e.modifiers?.alt) return;
@@ -182,6 +209,8 @@ export default class Work {
     else if (k === "b") { this.mode = this.mode === "board" ? "list" : "board"; this.save(); }
     else if (k === "w") { this.hasWork = !this.hasWork; this.save(); }
     else if (k === "a") { this.onlyMine = !this.onlyMine; this.save(); }
+    else if (k === "n") openNewIssue(["github", "jira", "linear"].includes(this.source) ? this.source : undefined);
+    else if (item && k === "c" && this.drawerFor) this.commentInput.focus();
     else if (k === "r") this.load(cx, true);
     else if (k === "[" || k === "]") { const i = SOURCES.findIndex((s) => s.id === this.source); this.switchSource(SOURCES[(i + (k === "]" ? 1 : SOURCES.length - 1)) % SOURCES.length].id, cx); }
     else if (/^[1-9]$/.test(k) && this.viewList[Number(k) - 1]) this.setView(this.viewList[Number(k) - 1].id, cx);
@@ -265,6 +294,9 @@ export default class Work {
           .child(button("wd-comments", "Address comments", () => openStart(item, "comments"), { glyph: "chat" }))
           .when(item.checks === "fail", (e) => e.child(button("wd-ci", "Fix CI", () => openStart(item, "ci"), { glyph: "ci" }))))
         .when(movable, (e) => e.child(button("wd-move", "Move  m", (_e, cx) => this.loadMoves(item, cx), { glyph: "columns" })))
+        .when(item.kind !== "other" && item.mine !== true, (e) => e.child(button("wd-assign", this.acting?.startsWith("Assigned") ? "Assigning…" : "Assign me",
+          (_e, cx) => this.act(`Assigned ${item.key} to you`, () => assignToMe(item), cx), { glyph: "agent" })))
+        .when(movable, (e) => e.child(button("wd-prio", "Priority", (_e, cx) => this.loadPriorities(item, cx), { glyph: "columns" })))
         .when(item.kind === "issue" && !item.done, (e) => e.child(button("wd-done", this.closing ? "Closing…" : "Close issue", (_e, cx) => this.closeIssue(item, cx), { glyph: "check", disabled: Boolean(this.closing) })))
         .child(button("wd-web", "Open  o", () => openUrl(item.url), { glyph: "external" }))
         .child(button("wd-pane", "Pane  d", () => this.detailPane(item), { glyph: "split" }))
@@ -275,8 +307,17 @@ export default class Work {
         .children(this.moves.length ? this.moves.map((m) => div().id(`wd-mv-${m.id}`).px(8).h(22).flex().items_center().rounded(11).border_1().border_color(t.border)
           .cursor_pointer().text_color(t.muted).hover((s) => s.border_color(t.accent).text_color(t.foreground))
           .on_click((_e, cx) => this.move(item, m, cx)).child(str(m.name))) : [div().text_color(t.dim).child("Loading transitions…")])))
+      .when(Array.isArray(this.prios), (e) => e.child(h_flex().flex_none().px(12).py(6).gap(5).flex_wrap().items_center().border_b(1).border_color(t.border).text_size(11)
+        .child(div().text_color(t.dim).child("Priority"))
+        .children(this.prios.length ? this.prios.map((p) => div().id(`wd-pr-${p.id}`).px(8).h(22).flex().items_center().rounded(11).border_1().border_color(t.border)
+          .cursor_pointer().text_color(t.muted).hover((s) => s.border_color(t.accent).text_color(t.foreground))
+          .on_click((_e, cx) => this.act(`${item.key} priority → ${p.name}`, () => setPriority(item, p), cx)).child(str(p.name))) : [div().text_color(t.dim).child("Loading…")])))
       .child(this.drawer ? div().flex_1().min_h(0).flex().flex_col().child(this.drawer.render(null))
-        : v_flex().p(16).gap(8).child(div().text_size(15).font_semibold().child(str(item.title))).child(div().text_size(12).text_color(t.dim).child(str(item.why))));
+        : v_flex().p(16).gap(8).child(div().text_size(15).font_semibold().child(str(item.title))).child(div().text_size(12).text_color(t.dim).child(str(item.why))))
+      .when(item.kind !== "other", (e) => e.child(h_flex().flex_none().p(8).gap(6).border_t(1).border_color(t.border).bg(t.chrome)
+        .child(div().flex_1().min_w(0).h(28).px(8).flex().items_center().rounded(6).border_1().border_color(this.typingComment ? t.accent : t.border).bg(t.background).cursor_text()
+          .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).child(Input.new(this.commentInput).h_full().w_full().text_size(12).text_color(t.foreground)))
+        .child(button("wd-comment", this.acting?.startsWith("Commented") ? "Posting…" : "Comment", (_e, cx) => this.postComment(cx), { primary: true }))));
   }
 
   toolbar(t) {
@@ -298,6 +339,7 @@ export default class Work {
       .child(div().id("wk-has").h(26).px(9).ml(4).flex().items_center().rounded(13).cursor_pointer().text_size(11.5).border_1()
         .border_color(this.hasWork ? t.accent : t.border).text_color(this.hasWork ? t.foreground : t.muted).tooltip("Only items with a workspace (w)")
         .on_click((_e, cx) => { this.hasWork = !this.hasWork; this.save(); cx.notify(); }).child("Has workspace"))
+      .child(div().ml(4).child(button("wk-new", "New issue  n", () => openNewIssue(["github", "jira", "linear"].includes(this.source) ? this.source : undefined), { glyph: "plus" })))
       .child(iconButton("wk-setup", "settings", "Developer setup", () => openSetup()))
       .child(iconButton("wk-refresh", "refresh", "Refresh (r)", (_e, cx) => this.load(cx, true), { busy: this.loading }));
   }
@@ -329,6 +371,7 @@ export default class Work {
     this.requestAt = req.at;
     // Called from render, where notify isn't allowed: apply it as a task.
     cx.spawn(async (cx) => {
+      if (req.refresh) this.load(cx, true);
       if (req.mode) { this.mode = req.mode; this.save(); }
       if (req.source && req.source !== this.source) this.switchSource(req.source, cx);
       this.handle.focus();
@@ -364,6 +407,6 @@ export default class Work {
         .when(Boolean(item) && Boolean(this.drawerFor), (e) => e.child(this.drawerView(item, t))))
       .child(h_flex().h(24).flex_none().px(12).gap(12).items_center().border_t(1).border_color(t.border).bg(t.chrome).text_size(10.5).text_color(t.dim)
         .child("j/k move").child("↵ open").child("s start").child("g go to agent").child("o open").child(this.mode === "board" ? "h/l column · b list" : "b board")
-        .child("/ filter").child("a only mine").child("1-9 views").child("[ ] source").child(div().flex_1()).child(this.loading ? "refreshing…" : ""));
+        .child("/ filter").child("a only mine").child("n new").child("c comment").child("1-9 views").child("[ ] source").child(div().flex_1()).child(this.loading ? "refreshing…" : ""));
   }
 }

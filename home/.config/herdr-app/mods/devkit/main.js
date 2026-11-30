@@ -15,8 +15,9 @@ import Detail from "./views/detail.js";
 import BoardPicker from "./views/boardpicker.js";
 import Work from "./views/work.js";
 import Start from "./views/start.js";
+import NewIssue from "./views/newissue.js";
 
-const VIEWS = { tabbar: TabBar, status: Status, files: Files, changes: Changes, ci: Ci, slack: Slack, diff: Diff, file: FileView, setup: Setup, detail: Detail, boardpicker: BoardPicker, work: Work, start: Start };
+const VIEWS = { tabbar: TabBar, status: Status, files: Files, changes: Changes, ci: Ci, slack: Slack, diff: Diff, file: FileView, setup: Setup, detail: Detail, boardpicker: BoardPicker, work: Work, start: Start, newissue: NewIssue };
 
 export default class Devkit extends View {
   init(_p, cx) {
