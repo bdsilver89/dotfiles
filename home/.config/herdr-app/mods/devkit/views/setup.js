@@ -2,7 +2,7 @@
 // editor. Tokens go to the system keyring; everything else to this machine's
 // ~/.config/herdr-app/devkit.json. Opened with devkit.setup or a Set up button.
 import { div, svg } from "gpui-kit";
-import { v_flex, h_flex, Input, InputState } from "gpui-base";
+import { v_flex, h_flex, Input, InputState, TextView } from "gpui-base";
 import { theme, props, closeOverlay, notify, openOverlay } from "../lib/host.js";
 import { config, secret, sh, writeLocalConfig, openTerminal, openUrl, icon, LOCAL_CONFIG } from "../lib/ctx.js";
 import { storeKeyring, deleteKeyring } from "../lib/secrets.js";
@@ -113,7 +113,8 @@ export default class Setup {
         for (const [k, input] of [["linear", this.f.linearToken], ["jira", this.f.jiraToken], ["slack", this.f.slackToken]]) {
           const v = input.value().trim();
           if (!v) continue;
-          await storeKeyring(TOKENS[k].key, v);
+          try { await storeKeyring(TOKENS[k].key, v); }
+          catch (e) { throw new Error(`Saving the ${k} token to the keyring failed: ${e?.message ?? e}`); }
           patch[k].token = { keyring: TOKENS[k].key };
           input.set_value("");
         }
@@ -124,11 +125,14 @@ export default class Setup {
         patch.agent = words(this.f.agent.value()).length ? words(this.f.agent.value()) : null;
         const editor = words(this.f.editor.value());
         patch.editor = editor.length && editor.join(" ") !== "nvim" ? editor : null;
-        await writeLocalConfig(patch);
+        try { await writeLocalConfig(patch); }
+        catch (e) { throw new Error(`Writing ${LOCAL_CONFIG()} failed: ${e?.message ?? e}`); }
+        this.saveError = null;
         notify({ title: "Developer setup saved", body: "Tokens are in your keyring; settings in devkit.json.", level: "success", timeout: 3000 });
         closeOverlay(props().overlay);
       } catch (e) {
-        notify({ title: "Couldn't save setup", body: String(e?.message ?? e).slice(0, 300), level: "error" });
+        this.saveError = String(e?.message ?? e).slice(0, 600);
+        notify({ title: "Couldn't save setup", body: this.saveError.slice(0, 300), level: "error" });
       } finally { this.saving = false; cx.notify(); }
     });
   }
@@ -187,6 +191,8 @@ export default class Setup {
           .child(this.row("Agent", this.f.agent))
           .child(this.row("Editor", this.f.editor)),
       ]))
+      .when(Boolean(this.saveError), (e) => e.child(div().flex_none().mx(18).mt(8).p(10).rounded(7).bg(t.blocked + "18").border_1().border_color(t.blocked + "55")
+        .text_size(11.5).child(TextView.markdown("setup-error", "```\n" + this.saveError + "\n```").selectable(true))))
       .child(h_flex().h(52).flex_none().px(18).gap(8).items_center().border_t(1).border_color(t.border)
         .child(div().flex_1().min_w(0).truncate().text_size(11).text_color(t.dim).child(`Settings: ${LOCAL_CONFIG().replace(/^.*\/\.config/, "~/.config")} · tokens: keyring`))
         .child(button("setup-cancel", "Cancel", () => closeOverlay(props().overlay)))
