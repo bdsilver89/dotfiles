@@ -7,7 +7,7 @@ import { theme, window, home } from "../lib/host.js";
 import { ago, icon, openUrl, invalidate, ghHost } from "../lib/ctx.js";
 import { threadOf } from "../lib/github.js";
 import { linearComments, jiraComments } from "../lib/trackers.js";
-import { header, iconButton, markdown, scrollArea, errorBox, pill, segmented } from "../lib/ui.js";
+import { header, iconButton, markdown, scrollArea, errorBox, pill, segmented, str } from "../lib/ui.js";
 import PrReview from "./review.js";
 
 const REVIEW = { APPROVED: "approved", CHANGES_REQUESTED: "requested changes", COMMENTED: "reviewed", DISMISSED: "review dismissed" };
@@ -78,7 +78,7 @@ export default class Detail {
           .child(h_flex().gap(8).items_center().text_size(11.5).text_color(t.dim)
             .when(Boolean(it.state), (e) => e.child(pill(it.state, stateColor)))
             .when(Boolean(it.author), (e) => e.child(`${it.author} opened ${ago(it.at)} ago`))
-            .when(Boolean(it.meta), (e) => e.child(div().truncate().child(it.meta)))),
+            .when(Boolean(it.meta), (e) => e.child(div().truncate().child(str(it.meta))))),
         div().mx(14).mt(12).pb(12).border_b(1).border_color(t.border).child(markdown("dt-body-md", it.body ?? "", { size: 13 })),
         this.error ? errorBox(this.error) : null,
         h_flex().px(14).pt(12).gap(6).items_center().text_size(11.5).font_semibold().text_color(t.dim)

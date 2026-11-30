@@ -12,7 +12,7 @@ import { linearIssues, linearReady, jiraIssues, jiraReady } from "../lib/tracker
 import { startWork, startHere, slug } from "../lib/work.js";
 import { workOn, goTo, workBadge, linkKey } from "../lib/links.js";
 import { installedAgents, agentPicker } from "../lib/agents.js";
-import { header, iconButton, segmented, button, pill, empty, errorBox, scrollArea, searchInput, newInput, markdown, filterRow } from "../lib/ui.js";
+import { header, iconButton, segmented, button, pill, empty, errorBox, scrollArea, searchInput, newInput, markdown, filterRow, str } from "../lib/ui.js";
 import { openDetail } from "./prs.js";
 
 const SETUP = {
@@ -77,7 +77,7 @@ export default class Issues {
 
   branchFor(i) {
     if (i.branch) return i.branch;
-    return i.number ? `${i.number}-${slug(i.title, 40)}` : `${i.key.toLowerCase()}-${slug(i.title, 40)}`;
+    return i.number ? `${i.number}-${slug(i.title, 40)}` : `${String(i.key ?? i.id ?? "issue").toLowerCase()}-${slug(i.title, 40)}`;
   }
 
   task(i) {
@@ -105,10 +105,10 @@ export default class Issues {
       .child(h_flex().gap(7).items_center()
         .child(svg(icon(i.stateKind === "progress" ? "issue-progress" : i.stateKind === "done" ? (i.reason === "NOT_PLANNED" ? "issue-skipped" : "issue-closed") : "issue")).size(13).flex_none()
           .text_color(i.stateKind === "done" ? (i.reason === "NOT_PLANNED" ? t.dim : t.ansi5) : kindColor))
-        .child(div().flex_none().text_size(11).text_color(t.dim).child(i.key))
-        .child(div().flex_1().min_w(0).truncate().text_size(12.5).child(i.title)))
+        .child(div().flex_none().text_size(11).text_color(t.dim).child(str(i.key)))
+        .child(div().flex_1().min_w(0).truncate().text_size(12.5).child(str(i.title))))
       .child(h_flex().gap(5).pl(20).items_center().text_size(11).text_color(t.dim)
-        .child(div().text_color(t.muted).child(i.state))
+        .child(div().text_color(t.muted).child(str(i.state)))
         .children(i.labels.slice(0, 3).map((l) => pill(l, t.muted)))
         .child(div().flex_1()).when(Boolean(work), (e) => e.child(workBadge(work))).child(ago(i.updatedAt)))
       .when(open, (e) => e.child(div().id(`is-body-${i.id}`).on_click((_e, cx) => cx.stop_propagation()).cursor_default()

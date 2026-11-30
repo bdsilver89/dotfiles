@@ -7,7 +7,7 @@ import { config, secret, cached, invalidate, openUrl, ago, location, repoInfo, c
 import { openSetup } from "./setup.js";
 import { startHere } from "../lib/work.js";
 import { readJson } from "../lib/trackers.js";
-import { header, iconButton, segmented, button, empty, errorBox, scrollArea, newInput } from "../lib/ui.js";
+import { header, iconButton, segmented, button, empty, errorBox, scrollArea, newInput, str } from "../lib/ui.js";
 
 const users = globalThis[Symbol.for("devkit.slackUsers.v1")] ??= new Map();
 
@@ -188,9 +188,9 @@ export default class Slack {
         const thread = this.threads[id];
         return e
           .when(Array.isArray(thread) && thread.length > 0, (e) => e.child(v_flex().ml(4).pl(10).mt(4).gap(6).border_l(2).border_color(t.border).children(thread.map((r) =>
-            v_flex().gap(1).child(h_flex().gap(6).text_size(11).child(div().font_semibold().child(r.name)).child(div().text_color(t.dim).child(ago(Number(r.ts) * 1000))))
+            v_flex().gap(1).child(h_flex().gap(6).text_size(11).child(div().font_semibold().child(str(r.name))).child(div().text_color(t.dim).child(ago(Number(r.ts) * 1000))))
               .child(div().text_size(12).text_color(t.muted).child(r.text || " "))))))
-          .when(Boolean(thread?.error), (e) => e.child(div().text_size(11).text_color(t.blocked).child(thread.error)))
+          .when(Boolean(thread?.error), (e) => e.child(div().text_size(11).text_color(t.blocked).child(str(thread.error))))
           .child(div().pt(6).child(this.composer(`sl-reply-${id}`, this.reply, this.typingReply, "Reply", (cx) => this.sendReply(cx))))
           .child(h_flex().pt(4).gap(5)
             .child(button(`sl-open-${id}`, "Open in Slack", () => this.open(m), { glyph: "external" }))

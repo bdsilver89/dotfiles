@@ -4,6 +4,7 @@ import { div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { knownAgents, theme, shared, setShared } from "./host.js";
 import { cached, config } from "./ctx.js";
+import { str } from "./ui.js";
 
 const PICK = "devkit.agent";
 
@@ -34,6 +35,6 @@ export function agentPicker(id, list) {
         .border_1().border_color(on ? t.accent : t.border).bg(on ? t.accent + "22" : t.background).text_color(on ? t.foreground : t.muted)
         .hover((s) => s.border_color(t.accent)).on_click((_e, cx) => { cx.stop_propagation(); setShared(PICK, a.key); })
         .when(Boolean(a.icon), (e) => e.child(a.tint ? svg(a.icon).size(12) : image(a.icon).size(12)))
-        .child(a.name);
+        .child(str(a.name));
     }));
 }

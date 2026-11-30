@@ -8,7 +8,7 @@ import { v_flex, h_flex, Input } from "gpui-base";
 import { theme, settings, notify, home, appHome, shared, setShared, readTextFile, writeTextFile } from "../lib/host.js";
 import { gh, ghJson, sh, ago, icon, cached, invalidate, repoInfo, ghHost } from "../lib/ctx.js";
 import { parse } from "../lib/diff.js";
-import { button, markdown, scrollArea, errorBox, newInput, pill } from "../lib/ui.js";
+import { button, markdown, scrollArea, errorBox, newInput, pill, str } from "../lib/ui.js";
 
 const MAX_ROWS = 4000;
 
@@ -278,7 +278,7 @@ export default class PrReview {
         h_flex().id(`rv-f-${f.path}`).h(24).flex_none().mx(6).px(8).gap(6).items_center().rounded(5).cursor_pointer().text_size(11.5)
           .when(f.path === this.selected, (e) => e.bg(t.selected)).hover((s) => s.bg(t.hover))
           .on_click((_e, cx) => { this.selected = f.path; this.draft = null; cx.notify(); })
-          .child(div().flex_1().min_w(0).truncate().child(f.path))
+          .child(div().flex_1().min_w(0).truncate().child(str(f.path)))
           .when(count(f.path) > 0, (e) => e.child(h_flex().gap(3).items_center().text_color(t.accent).child(svg(icon("chat")).size(11)).child(String(count(f.path)))))
           .child(div().text_color(t.ansi2).child(`+${f.add}`)).child(div().text_color(t.ansi1).child(`−${f.del}`)))))))
       .child(file ? scrollArea("rv-diff", this.rows(file, t))

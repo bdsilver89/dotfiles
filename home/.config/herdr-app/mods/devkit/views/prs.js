@@ -11,7 +11,7 @@ import { startWork, worktreeBranches } from "../lib/work.js";
 import { workOn, goTo, workBadge, linkKey } from "../lib/links.js";
 import { installedAgents, agentPicker } from "../lib/agents.js";
 import { confirmThen } from "../lib/confirm.js";
-import { header, iconButton, segmented, button, pill, empty, errorBox, scrollArea, checkColor, rollup, markdown, filterRow } from "../lib/ui.js";
+import { header, iconButton, segmented, button, pill, empty, errorBox, scrollArea, checkColor, rollup, markdown, filterRow, str } from "../lib/ui.js";
 
 const FILTERS = [{ id: "mine", label: "Mine" }, { id: "review", label: "Review" }, { id: "all", label: "All" }];
 const STATES = [["open", "Open"], ["merged", "Merged"], ["closed", "Closed"], ["all", "Any state"]];
@@ -87,12 +87,12 @@ export default class Prs {
       .on_click((_e, cx) => { this.expanded = open ? null : pr.number; cx.notify(); })
       .child(h_flex().gap(6).items_center()
         .child(svg(icon(glyph)).size(13).flex_none().text_color(glyphColor))
-        .child(div().flex_1().min_w(0).truncate().text_size(12.5).child(pr.title))
+        .child(div().flex_1().min_w(0).truncate().text_size(12.5).child(str(pr.title)))
         .when(this.current === pr.number, (e) => e.child(pill("here", t.accent)))
         .when(checks !== "none", (e) => e.child(svg(icon(checks === "pass" ? "check" : checks === "fail" ? "x" : "dot")).size(12).flex_none().text_color(checkColor(checks)))))
       .child(h_flex().gap(6).pl(19).items_center().text_size(11).text_color(t.dim)
         .child(`#${pr.number}`).child(div().truncate().child(pr.author?.login ?? ""))
-        .child(div().max_w(150).truncate().text_color(t.muted).child(pr.headRefName))
+        .child(div().max_w(150).truncate().text_color(t.muted).child(str(pr.headRefName)))
         .child(div().flex_1())
         .when(Boolean(work), (e) => e.child(workBadge(work)))
         .when(Boolean(review) && live, (e) => e.child(pill(review, checkColor(pr.reviewDecision))))

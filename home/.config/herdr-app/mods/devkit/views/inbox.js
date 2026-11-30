@@ -49,7 +49,7 @@ export default class Inbox {
   // Issues only: a worktree in the local checkout, same branch naming as the Issues panel.
   start(i, repo) {
     const ref = i.source === "github" ? `#${i.number}` : i.key;
-    const branch = i.branch ?? `${i.number ?? i.key.toLowerCase()}-${slugify(i.title, 40)}`;
+    const branch = i.branch ?? `${i.number ?? String(i.key ?? "issue").toLowerCase()}-${slugify(i.title, 40)}`;
     const task = `Work on ${ref}: "${i.title}" (${i.url}). Read the details first, plan the change, implement it with tests, and commit on this branch. Do not push.`;
     startWork({ repo, branch, task, link: this.linkOf(i), name: `${i.repo} ${ref}`.slice(0, 40) });
   }

@@ -7,7 +7,7 @@ import { theme, window, notify } from "../lib/host.js";
 import { location, locationKey, repoInfo, openUrl, openTerminal, pagedArgv, ago, icon, invalidate, gh } from "../lib/ctx.js";
 import { listRuns, runJobs } from "../lib/github.js";
 import { startWork, startHere } from "../lib/work.js";
-import { header, iconButton, segmented, button, empty, errorBox, scrollArea, checkColor } from "../lib/ui.js";
+import { header, iconButton, segmented, button, empty, errorBox, scrollArea, checkColor, str } from "../lib/ui.js";
 
 const SCOPES = [{ id: "branch", label: "This branch" }, { id: "all", label: "All branches" }];
 const state = (r) => (r.status === "completed" ? r.conclusion || "completed" : r.status);
@@ -91,14 +91,14 @@ export default class Ci {
   jobList(id, t) {
     const jobs = this.jobs[id];
     if (!jobs) return [div().pl(20).text_size(11).text_color(t.dim).child("Loading jobs…")];
-    if (jobs.error) return [div().pl(20).text_size(11).text_color(t.blocked).child(jobs.error)];
+    if (jobs.error) return [div().pl(20).text_size(11).text_color(t.blocked).child(str(jobs.error))];
     return jobs.map((j) => {
       const s = state(j), failed = (j.steps ?? []).filter((st) => st.conclusion === "failure");
       return v_flex().pl(20).gap(2)
         .child(h_flex().id(`job-${j.databaseId}`).gap(6).items_center().text_size(11.5).cursor_pointer().hover((st) => st.text_color(t.accent))
           .on_click((_e, cx) => { cx.stop_propagation(); openUrl(j.url); })
           .child(svg(icon(glyph(s))).size(11).flex_none().text_color(checkColor(s)))
-          .child(div().flex_1().min_w(0).truncate().child(j.name))
+          .child(div().flex_1().min_w(0).truncate().child(str(j.name)))
           .child(div().text_size(10.5).text_color(t.dim).child(duration(j.startedAt, j.completedAt || new Date().toISOString()))))
         .children(failed.map((st) => div().pl(17).text_size(10.5).text_color(t.blocked).truncate().child(`✗ ${st.name}`)));
     });
@@ -111,10 +111,10 @@ export default class Ci {
       .on_click((_e, cx) => { this.expanded = open ? null : r.databaseId; if (!open) this.loadJobs(r.databaseId, cx); cx.notify(); })
       .child(h_flex().gap(7).items_center()
         .child(running ? svg(icon("spinner")).size(13).flex_none().text_color(t.working).spin(1200) : svg(icon(glyph(s))).size(13).flex_none().text_color(checkColor(s)))
-        .child(div().flex_1().min_w(0).truncate().text_size(12.5).child(r.displayTitle)))
+        .child(div().flex_1().min_w(0).truncate().text_size(12.5).child(str(r.displayTitle))))
       .child(h_flex().gap(6).pl(20).items_center().text_size(11).text_color(t.dim)
-        .child(div().text_color(t.muted).truncate().child(r.workflowName))
-        .when(this.scope === "all", (e) => e.child(div().max_w(120).truncate().child(r.headBranch)))
+        .child(div().text_color(t.muted).truncate().child(str(r.workflowName)))
+        .when(this.scope === "all", (e) => e.child(div().max_w(120).truncate().child(str(r.headBranch))))
         .child(div().flex_1())
         .child(r.event ?? "").child(running ? s.replace("_", " ") : duration(r.createdAt, r.updatedAt)).child(div().w(24).text_right().child(ago(r.createdAt))))
       .when(open, (e) => e.children(this.jobList(r.databaseId, t))
@@ -136,7 +136,7 @@ export default class Ci {
         failing ? div().text_size(11).text_color(t.blocked).child(`${failing} failed`) : null,
         iconButton("ci-refresh", "refresh", "Refresh", (_e, cx) => this.load(cx, true), { busy: this.loading })))
       .child(segmented("ci-scope", SCOPES, this.scope, (s, cx) => { this.scope = s; this.load(cx); cx.notify(); }))
-      .when(this.scope === "branch" && Boolean(this.repo?.branch), (e) => e.child(div().px(12).pb(4).text_size(11).text_color(t.dim).truncate().child(this.repo.branch)))
+      .when(this.scope === "branch" && Boolean(this.repo?.branch), (e) => e.child(div().px(12).pb(4).text_size(11).text_color(t.dim).truncate().child(str(this.repo.branch))))
       .when(Boolean(this.error), (e) => e.child(errorBox(this.error)))
       .child(runs.length ? scrollArea("ci-list", runs.map((r) => this.row(r, t)))
         : empty(this.runs === null || this.loading ? "Loading runs…" : !this.repo ? "No repository" : "No workflow runs"));

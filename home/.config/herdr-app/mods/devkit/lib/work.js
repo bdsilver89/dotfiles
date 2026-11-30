@@ -5,7 +5,7 @@ import { git, gh, sh, config, invalidate, cached } from "./ctx.js";
 import { pickedArgv } from "./agents.js";
 import { remember } from "./links.js";
 
-export const slug = (text, max = 48) => text.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase()
+export const slug = (text, max = 48) => String(text ?? "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase()
   .replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, max).replace(/-+$/, "") || "work";
 
 async function worktreeRoot(on) {

@@ -4,7 +4,7 @@ import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, Input } from "gpui-base";
 import { theme, readTextFile, watchFolder, window, run, notify } from "../lib/host.js";
 import { location, locationKey, git, repoInfo, icon, cached, invalidate } from "../lib/ctx.js";
-import { header, iconButton, segmented, button, empty, errorBox, newInput, scrollArea } from "../lib/ui.js";
+import { header, iconButton, segmented, button, empty, errorBox, newInput, scrollArea, str } from "../lib/ui.js";
 import { parse, pairs, diffView } from "../lib/diff.js";
 import { editFile } from "./files.js";
 
@@ -180,8 +180,8 @@ export default class Changes {
         .border_1().border_color(checked || partial ? t.accent : t.input).bg(checked ? t.accent : t.background).text_color(t.accent_foreground)
         .tooltip(checked ? "Unstage" : "Stage").on_click((_e, cx) => { cx.stop_propagation(); this.stage(f, cx); })
         .when(checked, (e) => e.child(svg(icon("check")).size(10))).when(partial, (e) => e.child(div().w(6).h(2).bg(t.accent)))))
-      .child(div().w(12).flex_none().text_size(11).text_color(color).child(f.status))
-      .child(h_flex().flex_1().min_w(0).child(div().flex_none().max_w(260).truncate().text_color(t.dim).child(parts.length ? parts.join("/") + "/" : "")).child(div().truncate().child(name)))
+      .child(div().w(12).flex_none().text_size(11).text_color(color).child(str(f.status)))
+      .child(h_flex().flex_1().min_w(0).child(div().flex_none().max_w(260).truncate().text_color(t.dim).child(parts.length ? parts.join("/") + "/" : "")).child(div().truncate().child(str(name))))
       .when(f.add > 0, (e) => e.child(div().text_size(11).text_color(t.ansi2).child(`+${f.add}`)))
       .when(f.del > 0, (e) => e.child(div().text_size(11).text_color(t.ansi1).child(`−${f.del}`)));
   }
@@ -211,7 +211,7 @@ export default class Changes {
           .child(button("ch-unstage-all", "Unstage all", (_e, cx) => this.stageAll(false, cx), { disabled: !staged }))))
         .when(Boolean(sel), (e) => e
           .child(h_flex().h(30).flex_none().px(10).gap(4).items_center().border_t(1).border_b(1).border_color(t.border).bg(t.chrome)
-            .child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.muted).child(sel.path))
+            .child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.muted).child(str(sel.path)))
             .child(iconButton("ch-open-pane", "split", "Open diff in a pane", () => run("pane.split", { direction: "right", mod: "devkit",
               props: { view: "diff", root: repo.root, on: repo.on, path: sel.path, mode: this.mode, base: this.base, fresh: Boolean(sel.fresh) } })))
             .child(iconButton("ch-edit", "edit", "Edit in a split", () => editFile(`${repo.root}/${sel.path}`, repo.root))))

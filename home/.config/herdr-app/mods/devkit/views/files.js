@@ -5,7 +5,7 @@ import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, v_virtual_list, Scrollbar, Editor, EditorState } from "gpui-base";
 import { theme, settings, readTextFile, watchFolder, window, run } from "../lib/host.js";
 import { location, locationKey, sh, git, icon, config, openTerminal, isWindows, ps } from "../lib/ctx.js";
-import { header, iconButton, searchInput, newInput, empty, ROW, markdown, scrollArea } from "../lib/ui.js";
+import { header, iconButton, searchInput, newInput, empty, ROW, markdown, scrollArea, str } from "../lib/ui.js";
 
 const LIMIT = 50000;
 export const LANG = { js: "javascript", mjs: "javascript", cjs: "javascript", jsx: "javascript", ts: "typescript", tsx: "tsx", py: "python", rs: "rust",
@@ -177,7 +177,7 @@ export default class Files {
       .child(slash >= 0
         ? h_flex().flex_1().min_w(0).child(div().flex_none().max_w(200).truncate().text_color(t.dim).child(r.name.slice(0, slash + 1))).child(div().truncate().child(r.name.slice(slash + 1)))
         : div().flex_1().min_w(0).truncate().text_color(mark ? markColor : t.foreground).child(r.name))
-      .when(Boolean(mark), (e) => e.child(r.dir ? div().size(6).rounded(3).bg(markColor) : div().text_size(10.5).text_color(markColor).child(mark)));
+      .when(Boolean(mark), (e) => e.child(r.dir ? div().size(6).rounded(3).bg(markColor) : div().text_size(10.5).text_color(markColor).child(str(mark))));
   }
 
   render(cx) {
@@ -191,7 +191,7 @@ export default class Files {
           iconButton("fv-pane", "split", "Open in a pane", () => run("pane.split", { direction: "right", mod: "devkit", props: { view: "file", path: abs, on: this.on } })),
           isMarkdown(this.file) ? iconButton("fv-md", this.source ? "detail" : "file", this.source ? "Rendered" : "Source", (_e, cx) => { this.source = !this.source; cx.notify(); }) : null,
           iconButton("fv-edit", "edit", "Edit in a split", () => editFile(abs, folder))))
-        .child(div().px(12).py(4).flex_none().text_size(11).text_color(t.dim).truncate().child(this.file))
+        .child(div().px(12).py(4).flex_none().text_size(11).text_color(t.dim).truncate().child(str(this.file)))
         .child(preview("fv-preview", this.file, this.text, this.code, this.source)
           ?? div().p(12).text_size(12).text_color(t.dim).child(this.fileError ?? "Loading…"));
     }
