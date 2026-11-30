@@ -94,13 +94,44 @@ export function secret(spec) {
   return cached(`secret:${JSON.stringify(spec)}`, 10 * 60000, async () => {
     if (spec.keyring) return readKeyring(spec.keyring);
     let r;
-    if (spec.env && isWindows()) r = await sh("powershell", ["-NoProfile", "-Command",
-      "$v = [Environment]::GetEnvironmentVariable($args[0], 'User'); if (-not $v) { $v = [Environment]::GetEnvironmentVariable($args[0], 'Machine') }; [Console]::Write($v)", spec.env]);
+    if (spec.env && isWindows()) r = await ps("$v = [Environment]::GetEnvironmentVariable($args[0], 'User'); if (-not $v) { $v = [Environment]::GetEnvironmentVariable($args[0], 'Machine') }; [Console]::Write($v)", [spec.env]);
     else if (spec.env) r = await sh("/bin/sh", ["-c", 'exec "${SHELL:-/bin/zsh}" -lc \'printenv "$1"\' sh "$1"', "sh", spec.env]);
     else if (Array.isArray(spec.command)) r = await sh(spec.command[0], spec.command.slice(1));
     else return null;
-    return r.ok && r.out.trim() ? r.out.trim() : null;
+    return r.ok ? cleanSecret(r.out) : null;
   });
+}
+
+// The first line, trimmed: tools sometimes append progress or a newline.
+export const cleanSecret = (s) => (s ?? "").split(/\r?\n/).map((l) => l.trim()).find(Boolean) ?? null;
+
+// Why a token can't be sent in an HTTP header, or null when it's fine.
+export function tokenProblem(token, label = "token") {
+  if (!token) return `The ${label} is empty.`;
+  const bad = [...token].find((c) => c.charCodeAt(0) < 0x21 || c.charCodeAt(0) > 0x7e);
+  if (bad) return `The ${label} contains an invalid character (U+${bad.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}). Copy it again from the provider, without spaces or line breaks.`;
+  return null;
+}
+
+// Runs a PowerShell script with `args` available as $args. Windows PowerShell
+// doesn't pass arguments after -Command as $args: it appends them to the script
+// and runs them as code (a token with `>` became a redirect). So each value is
+// embedded as a single-quoted literal and the whole script sent as
+// -EncodedCommand (UTF-16LE base64), where nothing in a value is code.
+// Progress is silenced, and any "#< CLIXML" progress XML that still gets
+// into the output is stripped.
+const psQuote = (v) => `'${String(v).replace(/'/g, "''")}'`;
+function psEncode(script) {
+  let bin = "";
+  for (let i = 0; i < script.length; i++) { const c = script.charCodeAt(i); bin += String.fromCharCode(c & 0xff, c >> 8); }
+  return btoa(bin);
+}
+
+export async function ps(script, args = [], opts = {}) {
+  const full = `$ProgressPreference = 'SilentlyContinue'; $args = @(${args.map(psQuote).join(", ")}); ${script}`;
+  const r = await sh("powershell", ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", psEncode(full)], opts);
+  const strip = (t) => (t ?? "").replace(/#< CLIXML[\s\S]*$/, "").replace(/<Objs [\s\S]*<\/Objs>/g, "");
+  return { ...r, out: strip(r.out).replace(/\s+$/, ""), err: strip(r.err).trim() };
 }
 
 export const LOCAL_CONFIG = () => `${appHome()}/devkit.json`;
@@ -129,7 +160,7 @@ export const configVersion = () => shared("devkit.config") ?? 0;
 export function openUrl(url) {
   if (!url) return;
   const platform = window()?.platform;
-  if (platform === "windows") exec("powershell", ["-NoProfile", "-Command", "Start-Process $args[0]", url]).catch(() => {});
+  if (platform === "windows") ps("Start-Process $args[0]", [url]).catch(() => {});
   else exec(platform === "macos" ? "open" : "xdg-open", [url]).catch(() => {});
 }
 

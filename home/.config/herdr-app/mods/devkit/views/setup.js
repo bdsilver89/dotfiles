@@ -4,7 +4,7 @@
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, Input, InputState, TextView } from "gpui-base";
 import { theme, props, closeOverlay, notify, openOverlay } from "../lib/host.js";
-import { config, secret, sh, writeLocalConfig, openTerminal, openUrl, icon, LOCAL_CONFIG } from "../lib/ctx.js";
+import { config, secret, sh, writeLocalConfig, openTerminal, openUrl, icon, LOCAL_CONFIG, invalidate, tokenProblem } from "../lib/ctx.js";
 import { storeKeyring, deleteKeyring } from "../lib/secrets.js";
 import { testLinear, testJira, testSlack } from "../lib/trackers.js";
 import { button, scrollArea } from "../lib/ui.js";
@@ -63,9 +63,10 @@ export default class Setup {
         const spec = this.specs[k];
         this.status[k] = v ? { set: true, where: describe(spec) } : { set: false, where: `not set${spec?.env ? ` ($${spec.env} is empty)` : ""}` };
       }
-      const gh = await sh("gh", ["auth", "status", "--active"]);
-      const login = /account (\S+)/.exec(gh.out + gh.err)?.[1];
-      this.status.github = gh.ok ? { set: true, where: `logged in as ${login ?? "?"}` } : { set: false, where: "not logged in" };
+      // Asks GitHub who this is: works on every gh version (`auth status --active` doesn't).
+      const gh = await sh("gh", ["api", "user", "--jq", ".login"]);
+      this.status.github = gh.ok && gh.out.trim() ? { set: true, where: `logged in as ${gh.out.trim()}` }
+        : { set: false, where: gh.code === -1 ? "gh not found on Herdr's PATH" : /auth login|not logged/i.test(gh.err) ? "not logged in" : `gh failed: ${gh.err.split("\n")[0].slice(0, 80)}` };
       this.loading = false;
       cx.notify();
     });
@@ -75,19 +76,24 @@ export default class Setup {
   async token(k, input) { return input.value().trim() || (await secret(this.specs?.[k]).catch(() => null)); }
 
   test(k, cx) {
+    invalidate("secret:");
     this.tests[k] = { busy: true }; cx.notify();
     cx.spawn(async (cx) => {
       try {
         let who;
         if (k === "linear") {
           const t = await this.token(k, this.f.linearToken); if (!t) throw new Error("No API key");
+          const bad = tokenProblem(t, "API key"); if (bad) throw new Error(bad);
           who = await testLinear(t);
         } else if (k === "jira") {
           const t = await this.token(k, this.f.jiraToken), site = this.f.jiraSite.value().trim(), email = this.f.jiraEmail.value().trim();
           if (!site || !email || !t) throw new Error("Site, email and API token are all needed");
+          const bad = tokenProblem(t, "API token") ?? tokenProblem(email, "email"); if (bad) throw new Error(bad);
+          if (!/^https:\/\//.test(site)) throw new Error("The site should start with https://, e.g. https://yourcompany.atlassian.net");
           who = await testJira(site, email, t);
         } else {
           const t = await this.token(k, this.f.slackToken); if (!t) throw new Error("No token");
+          const bad = tokenProblem(t); if (bad) throw new Error(bad);
           who = await testSlack(t);
         }
         this.tests[k] = { ok: true, text: `Connected as ${who}` };
@@ -113,6 +119,7 @@ export default class Setup {
         for (const [k, input] of [["linear", this.f.linearToken], ["jira", this.f.jiraToken], ["slack", this.f.slackToken]]) {
           const v = input.value().trim();
           if (!v) continue;
+          const bad = tokenProblem(v, `${k} token`); if (bad) throw new Error(bad);
           try { await storeKeyring(TOKENS[k].key, v); }
           catch (e) { throw new Error(`Saving the ${k} token to the keyring failed: ${e?.message ?? e}`); }
           patch[k].token = { keyring: TOKENS[k].key };

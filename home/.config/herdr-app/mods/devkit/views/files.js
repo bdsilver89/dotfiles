@@ -4,7 +4,7 @@
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, v_virtual_list, Scrollbar, Editor, EditorState } from "gpui-base";
 import { theme, settings, readTextFile, watchFolder, window, run } from "../lib/host.js";
-import { location, locationKey, sh, git, icon, config, openTerminal, isWindows } from "../lib/ctx.js";
+import { location, locationKey, sh, git, icon, config, openTerminal, isWindows, ps } from "../lib/ctx.js";
 import { header, iconButton, searchInput, newInput, empty, ROW, markdown, scrollArea } from "../lib/ui.js";
 
 const LIMIT = 50000;
@@ -57,7 +57,7 @@ export default class Files {
         const list = top.ok
           ? await git(root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], on, { timeout: 60000 })
           : isWindows() && !on
-            ? await sh("powershell", ["-NoProfile", "-Command", "Get-ChildItem -Recurse -File -Depth 5 -Name -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch '(^|\\\\)(\\.git|node_modules|target|\\.venv)(\\\\|$)' } | Select-Object -First 20000"], { cwd: root })
+            ? await ps("Get-ChildItem -Recurse -File -Depth 5 -Name -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch '(^|\\\\)(\\.git|node_modules|target|\\.venv)(\\\\|$)' } | Select-Object -First 20000", [], { cwd: root })
             : await sh("sh", ["-c", "find . -maxdepth 6 \\( -name .git -o -name node_modules -o -name target -o -name .venv \\) -prune -o -type f -print | head -n 20000 | sed 's|^\\./||' | tr '\\n' '\\0'"], { cwd: root, on });
         const status = top.ok ? await git(root, ["status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all"], on) : null;
         if (this.key !== key) return;
