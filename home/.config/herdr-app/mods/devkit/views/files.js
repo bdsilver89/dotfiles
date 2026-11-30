@@ -3,8 +3,8 @@
 // paths into terminals, previews in place and opens in a pane or the editor.
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, v_virtual_list, Scrollbar, Editor, EditorState } from "gpui-base";
-import { theme, settings, readTextFile, watchFolder, window, run } from "herdr";
-import { location, locationKey, sh, git, icon, config, openTerminal } from "../lib/ctx.js";
+import { theme, settings, readTextFile, watchFolder, window, run } from "../lib/host.js";
+import { location, locationKey, sh, git, icon, config, openTerminal, isWindows } from "../lib/ctx.js";
 import { header, iconButton, searchInput, newInput, empty, ROW, markdown, scrollArea } from "../lib/ui.js";
 
 const LIMIT = 50000;
@@ -56,11 +56,13 @@ export default class Files {
         const root = top.ok ? top.out : cwd;
         const list = top.ok
           ? await git(root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], on, { timeout: 60000 })
-          : await sh("sh", ["-c", "find . -maxdepth 6 \\( -name .git -o -name node_modules -o -name target -o -name .venv \\) -prune -o -type f -print | head -n 20000 | sed 's|^\\./||' | tr '\\n' '\\0'"], { cwd: root, on });
+          : isWindows() && !on
+            ? await sh("powershell", ["-NoProfile", "-Command", "Get-ChildItem -Recurse -File -Depth 5 -Name -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch '(^|\\\\)(\\.git|node_modules|target|\\.venv)(\\\\|$)' } | Select-Object -First 20000"], { cwd: root })
+            : await sh("sh", ["-c", "find . -maxdepth 6 \\( -name .git -o -name node_modules -o -name target -o -name .venv \\) -prune -o -type f -print | head -n 20000 | sed 's|^\\./||' | tr '\\n' '\\0'"], { cwd: root, on });
         const status = top.ok ? await git(root, ["status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all"], on) : null;
         if (this.key !== key) return;
         this.root = root; this.on = on; this.isGit = top.ok;
-        this.build(list.out.split("\0").filter(Boolean).slice(0, LIMIT), status?.ok ? status.out : "");
+        this.build(list.out.split(/\0|\r?\n/).filter(Boolean).map((p) => p.replace(/\\/g, "/")).slice(0, LIMIT), status?.ok ? status.out : "");
         if (!on && !this.watching) this.watchRoot(root, key, cx);
       } finally { if (this.loading === key) this.loading = false; cx.notify(); }
     });

@@ -1,7 +1,7 @@
 // Small pieces every panel shares, drawn in theme colors so any theme fits.
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar, InputState, Input, TextView } from "gpui-base";
-import { theme } from "herdr";
+import { theme } from "./host.js";
 import { icon } from "./ctx.js";
 
 export const ROW = 26;

@@ -4,7 +4,7 @@
 // Herdr's shared state.
 import { div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { spaces, panes, agents, shared, setShared, run, theme } from "herdr";
+import { spaces, panes, agents, shared, setShared, run, theme } from "./host.js";
 import { icon } from "./ctx.js";
 
 const KEY = "devkit.links";

@@ -1,7 +1,7 @@
 // Destructive actions go through Herdr's confirm dialog, which can only run a
 // command: the action waits in shared state and the status bar (which listens
 // for devkit.* commands) carries it out on "devkit.pending".
-import { openOverlay, setShared, shared } from "herdr";
+import { openOverlay, setShared, shared } from "./host.js";
 import { removeWorktree } from "./work.js";
 
 const KEY = "devkit.pending";

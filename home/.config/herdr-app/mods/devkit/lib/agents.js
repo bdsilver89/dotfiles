@@ -2,7 +2,7 @@
 // `run` entries), with the last one picked remembered across panels.
 import { div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { knownAgents, theme, shared, setShared } from "herdr";
+import { knownAgents, theme, shared, setShared } from "./host.js";
 import { cached, config } from "./ctx.js";
 
 const PICK = "devkit.agent";

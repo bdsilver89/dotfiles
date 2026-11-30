@@ -3,7 +3,7 @@
 // kind: "pr" | "issue", root, on, number, uid, key, title, url, body }.
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { theme, window, home } from "herdr";
+import { theme, window, home } from "../lib/host.js";
 import { ago, icon, openUrl, invalidate } from "../lib/ctx.js";
 import { threadOf } from "../lib/github.js";
 import { linearComments, jiraComments } from "../lib/trackers.js";

@@ -3,7 +3,7 @@
 // reorder, wheel to switch) and remembers the open panel per space.
 import { div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, run, openOverlay, theme, window, layout, settings, shared } from "herdr";
+import { spaces, panes, run, openOverlay, theme, window, layout, settings, shared } from "../lib/host.js";
 import { PANELS, PANEL, STACK, panelState, showPanel } from "../lib/panels.js";
 import { icon } from "../lib/ctx.js";
 import { openSetup } from "./setup.js";

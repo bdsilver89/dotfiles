@@ -1,6 +1,6 @@
 // Where the developer panels point: the focused pane's repo, plus shared helpers
 // for running git/gh there, reading config and resolving tokens.
-import { spaces, panes, focused, exec, readTextFile, writeTextFile, appHome, run, window, shared, setShared } from "herdr";
+import { spaces, panes, focused, exec, readTextFile, writeTextFile, appHome, run, window, shared, setShared } from "./host.js";
 import { readKeyring } from "./secrets.js";
 
 const MOD = "mods/devkit";
@@ -94,7 +94,9 @@ export function secret(spec) {
   return cached(`secret:${JSON.stringify(spec)}`, 10 * 60000, async () => {
     if (spec.keyring) return readKeyring(spec.keyring);
     let r;
-    if (spec.env) r = await sh("/bin/sh", ["-c", 'exec "${SHELL:-/bin/zsh}" -lc \'printenv "$1"\' sh "$1"', "sh", spec.env]);
+    if (spec.env && isWindows()) r = await sh("powershell", ["-NoProfile", "-Command",
+      "$v = [Environment]::GetEnvironmentVariable($args[0], 'User'); if (-not $v) { $v = [Environment]::GetEnvironmentVariable($args[0], 'Machine') }; [Console]::Write($v)", spec.env]);
+    else if (spec.env) r = await sh("/bin/sh", ["-c", 'exec "${SHELL:-/bin/zsh}" -lc \'printenv "$1"\' sh "$1"', "sh", spec.env]);
     else if (Array.isArray(spec.command)) r = await sh(spec.command[0], spec.command.slice(1));
     else return null;
     return r.ok && r.out.trim() ? r.out.trim() : null;
@@ -126,8 +128,17 @@ export const configVersion = () => shared("devkit.config") ?? 0;
 
 export function openUrl(url) {
   if (!url) return;
-  const mac = window()?.platform === "macos";
-  exec(mac ? "open" : "xdg-open", [url]).catch(() => {});
+  const platform = window()?.platform;
+  if (platform === "windows") exec("powershell", ["-NoProfile", "-Command", "Start-Process $args[0]", url]).catch(() => {});
+  else exec(platform === "macos" ? "open" : "xdg-open", [url]).catch(() => {});
+}
+
+export const isWindows = () => window()?.platform === "windows";
+
+// A command whose output is read in a pager split: less on Unix, a PowerShell
+// that stays open on Windows (it has no less).
+export function pagedArgv(command) {
+  return isWindows() ? ["powershell", "-NoExit", "-Command", command] : ["sh", "-c", `${command} | less -R`];
 }
 
 // Opens a program in a split beside the focused pane (falls back to a tab).

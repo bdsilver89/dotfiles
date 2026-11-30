@@ -1,6 +1,6 @@
 // The developer layout's side panel: a column `dev-panel` holding the stack
 // `dev-panel-body`, whose children are these ids.
-import { layout, run } from "herdr";
+import { layout, run } from "./host.js";
 
 export const PANEL = "dev-panel", STACK = "dev-panel-body";
 

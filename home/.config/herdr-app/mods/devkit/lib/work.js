@@ -1,6 +1,6 @@
 // Starting work the way Orca does: an issue or PR becomes a worktree, a space on
 // it, and an agent there with the task as its first message.
-import { run, spaces, panes, readTextFile, appHome, home, notify } from "herdr";
+import { run, spaces, panes, readTextFile, appHome, home, notify } from "./host.js";
 import { git, gh, sh, config, invalidate, cached } from "./ctx.js";
 import { pickedArgv } from "./agents.js";
 import { remember } from "./links.js";

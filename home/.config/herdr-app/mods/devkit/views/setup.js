@@ -3,7 +3,7 @@
 // ~/.config/herdr-app/devkit.json. Opened with devkit.setup or a Set up button.
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, Input, InputState } from "gpui-base";
-import { theme, props, closeOverlay, notify, openOverlay } from "herdr";
+import { theme, props, closeOverlay, notify, openOverlay } from "../lib/host.js";
 import { config, secret, sh, writeLocalConfig, openTerminal, openUrl, icon, LOCAL_CONFIG } from "../lib/ctx.js";
 import { storeKeyring, deleteKeyring } from "../lib/secrets.js";
 import { testLinear, testJira, testSlack } from "../lib/trackers.js";

@@ -1,7 +1,7 @@
 // A diff as a pane: props { root, on, path, mode, base, fresh }. Side-by-side by default.
 import { div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { theme, props, window } from "herdr";
+import { theme, props, window } from "../lib/host.js";
 import { header, iconButton } from "../lib/ui.js";
 import { pairs, stats, diffView } from "../lib/diff.js";
 import { loadDiff } from "./changes.js";

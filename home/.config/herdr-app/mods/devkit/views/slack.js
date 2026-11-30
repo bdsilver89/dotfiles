@@ -2,7 +2,7 @@
 // user token. Messages open in Slack or go to an agent as a task.
 import { div } from "gpui-kit";
 import { v_flex, h_flex, Input } from "gpui-base";
-import { theme, window, notify } from "herdr";
+import { theme, window, notify } from "../lib/host.js";
 import { config, secret, cached, invalidate, openUrl, ago, location, repoInfo, configVersion } from "../lib/ctx.js";
 import { openSetup } from "./setup.js";
 import { startHere } from "../lib/work.js";

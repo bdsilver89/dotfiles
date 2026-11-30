@@ -3,8 +3,8 @@
 // agent, and a notification when a run on your branch finishes.
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { theme, window, notify } from "herdr";
-import { location, locationKey, repoInfo, openUrl, openTerminal, ago, icon, invalidate, gh } from "../lib/ctx.js";
+import { theme, window, notify } from "../lib/host.js";
+import { location, locationKey, repoInfo, openUrl, openTerminal, pagedArgv, ago, icon, invalidate, gh } from "../lib/ctx.js";
 import { listRuns, runJobs } from "../lib/github.js";
 import { startWork, startHere } from "../lib/work.js";
 import { header, iconButton, segmented, button, empty, errorBox, scrollArea, checkColor } from "../lib/ui.js";
@@ -120,7 +120,7 @@ export default class Ci {
       .when(open, (e) => e.children(this.jobList(r.databaseId, t))
         .child(h_flex().pl(20).pt(4).gap(5).flex_wrap()
           .child(button(`run-web-${r.databaseId}`, "Open", () => openUrl(r.url), { glyph: "external" }))
-          .child(button(`run-log-${r.databaseId}`, failed ? "Failed logs" : "Logs", () => openTerminal(["sh", "-c", `gh run view ${r.databaseId} ${failed ? "--log-failed" : "--log"} | less -R`], this.repo.root), { glyph: "terminal" }))
+          .child(button(`run-log-${r.databaseId}`, failed ? "Failed logs" : "Logs", () => openTerminal(pagedArgv(`gh run view ${r.databaseId} ${failed ? "--log-failed" : "--log"}`), this.repo.root), { glyph: "terminal" }))
           .when(running, (e) => e.child(button(`run-watch-${r.databaseId}`, "Watch", () => openTerminal(["gh", "run", "watch", String(r.databaseId)], this.repo.root, "down"), { glyph: "eye" })))
           .when(failed || s === "cancelled", (e) => e.child(button(`run-rerun-${r.databaseId}`, "Rerun failed", (_e, cx) => this.rerun(r, cx), { glyph: "refresh" })))
           .when(failed, (e) => e.child(button(`run-fix-${r.databaseId}`, "Fix with agent", () => this.fix(r), { glyph: "agent", primary: true })))));

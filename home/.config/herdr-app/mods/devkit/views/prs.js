@@ -4,8 +4,8 @@
 // an agent a review / address-comments / fix-CI task there.
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { theme, window, run } from "herdr";
-import { location, locationKey, repoInfo, openUrl, openTerminal, ago, icon, invalidate, sh } from "../lib/ctx.js";
+import { theme, window, run } from "../lib/host.js";
+import { location, locationKey, repoInfo, openUrl, openTerminal, pagedArgv, ago, icon, invalidate, sh } from "../lib/ctx.js";
 import { listPrs, currentPr } from "../lib/github.js";
 import { startWork, worktreeBranches } from "../lib/work.js";
 import { workOn, goTo, workBadge, linkKey } from "../lib/links.js";
@@ -107,7 +107,7 @@ export default class Prs {
           .child(button(`pr-detail-${pr.number}`, "Details", () => openDetail({ source: "github", kind: "pr", root: this.repo.root, on: this.repo.on, number: pr.number, title: pr.title, url: pr.url, body: pr.body }), { glyph: "detail", primary: !live }))
           .when(live, (e) => e.child(button(`pr-rv-${pr.number}`, "Review here", () => openDetail({ source: "github", kind: "pr", tab: "files", root: this.repo.root, on: this.repo.on, number: pr.number, title: pr.title, url: pr.url, body: pr.body }), { glyph: "diff" })))
           .child(button(`pr-web-${pr.number}`, "Open", () => openUrl(pr.url), { glyph: "external" }))
-          .child(button(`pr-diff-${pr.number}`, "Diff", () => openTerminal(["sh", "-c", `gh pr diff ${pr.number} --color=always | less -R`], this.repo.root), { glyph: "diff" }))
+          .child(button(`pr-diff-${pr.number}`, "Diff", () => openTerminal(pagedArgv(`gh pr diff ${pr.number} --color=always`), this.repo.root), { glyph: "diff" }))
           .when(live, (e) => e
             .child(button(`pr-wt-${pr.number}`, "Worktree", () => this.start(pr), { glyph: "branch" }))
             .child(button(`pr-review-${pr.number}`, "Agent review", () => this.start(pr, "review"), { glyph: "agent", primary: !work }))

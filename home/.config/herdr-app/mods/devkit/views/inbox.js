@@ -3,7 +3,7 @@
 // agent already on them, or start one in a local checkout when there is one.
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { theme, window, shared } from "herdr";
+import { theme, window, shared } from "../lib/host.js";
 import { openUrl, ago, icon } from "../lib/ctx.js";
 import { fetchInbox, isNew, markSeen, attention, markNotificationRead, localRepo } from "../lib/inbox.js";
 import { workOn, goTo, workBadge, linkKey } from "../lib/links.js";

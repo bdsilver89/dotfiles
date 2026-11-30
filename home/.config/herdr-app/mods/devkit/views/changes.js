@@ -2,7 +2,7 @@
 // per-file staging, unified or side-by-side diffs, and a commit box.
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, Input } from "gpui-base";
-import { theme, readTextFile, watchFolder, window, run, notify } from "herdr";
+import { theme, readTextFile, watchFolder, window, run, notify } from "../lib/host.js";
 import { location, locationKey, git, repoInfo, icon, cached, invalidate } from "../lib/ctx.js";
 import { header, iconButton, segmented, button, empty, errorBox, newInput, scrollArea } from "../lib/ui.js";
 import { parse, pairs, diffView } from "../lib/diff.js";

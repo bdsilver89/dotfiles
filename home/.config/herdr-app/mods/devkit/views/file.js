@@ -1,7 +1,7 @@
 // A read-only file as a pane: props { path, on }.
 import { div } from "gpui-kit";
 import { v_flex, Editor } from "gpui-base";
-import { theme, settings, readTextFile } from "herdr";
+import { theme, settings, readTextFile } from "../lib/host.js";
 import { header, iconButton } from "../lib/ui.js";
 import { codeState, editFile, isMarkdown, preview } from "./files.js";
 

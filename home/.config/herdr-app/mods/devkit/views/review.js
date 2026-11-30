@@ -5,7 +5,7 @@
 // half-finished sits on GitHub. Everything goes through `gh`.
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, Input } from "gpui-base";
-import { theme, settings, notify, home, appHome, shared, setShared, readTextFile, writeTextFile } from "herdr";
+import { theme, settings, notify, home, appHome, shared, setShared, readTextFile, writeTextFile } from "../lib/host.js";
 import { gh, ghJson, ago, icon, cached, invalidate, repoInfo } from "../lib/ctx.js";
 import { parse } from "../lib/diff.js";
 import { button, markdown, scrollArea, errorBox, newInput, pill } from "../lib/ui.js";

@@ -1,7 +1,7 @@
 // devkit: developer panels for the `developer` layout. One mod, one view per
 // `props.view`, so every panel shares the helpers in lib/.
 import { View, div } from "gpui-kit";
-import { props } from "herdr";
+import { props } from "./lib/host.js";
 import TabBar from "./views/tabbar.js";
 import Status from "./views/status.js";
 import Files from "./views/files.js";

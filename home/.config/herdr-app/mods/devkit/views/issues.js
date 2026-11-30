@@ -4,7 +4,7 @@
 // worktree on a branch named after the issue and starts an agent with it.
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { theme, window } from "herdr";
+import { theme, window } from "../lib/host.js";
 import { location, locationKey, repoInfo, openUrl, ago, icon, invalidate, configVersion } from "../lib/ctx.js";
 import { openSetup } from "./setup.js";
 import { listIssues } from "../lib/github.js";

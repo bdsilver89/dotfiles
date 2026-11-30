@@ -2,7 +2,7 @@
 // only draw the rows on screen.
 import { div } from "gpui-kit";
 import { h_flex, v_virtual_list, Scrollbar } from "gpui-base";
-import { theme, settings } from "herdr";
+import { theme, settings } from "./host.js";
 
 const untab = (s) => s.replace(/[^\t]*\t/g, (m) => m.slice(0, -1).padEnd(m.length - 1 - ((m.length - 1) % 4) + 4));
 const clip = (s) => (s.length > 2000 ? s.slice(0, 2000) + " …" : s) || " ";

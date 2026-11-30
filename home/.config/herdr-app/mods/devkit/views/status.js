@@ -2,7 +2,7 @@
 // agents needing you. Also receives devkit.* commands.
 import { div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { theme, agents, nextCommand, checking, window, run, shared, setShared, notify } from "herdr";
+import { theme, agents, nextCommand, checking, window, run, shared, setShared, notify } from "../lib/host.js";
 import { fetchInbox, attention, markSeen } from "../lib/inbox.js";
 import { location, locationKey, repoInfo, icon } from "../lib/ctx.js";
 import { currentPr, aheadBehind } from "../lib/github.js";

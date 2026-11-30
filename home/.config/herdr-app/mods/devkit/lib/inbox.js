@@ -2,7 +2,7 @@
 // Review requests, your open PRs (failing checks, changes requested, ready to
 // merge), issues assigned to you (GitHub, Linear, Jira) and unread GitHub
 // notifications. "New" means updated since you last looked at it.
-import { home, shared, setShared, spaces, panes } from "herdr";
+import { home, shared, setShared, spaces, panes } from "./host.js";
 import { gh, ghJson, cached, invalidate, repoInfo } from "./ctx.js";
 import { rollup } from "./ui.js";
 import { linearIssues, linearReady, jiraIssues, jiraReady } from "./trackers.js";
