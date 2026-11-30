@@ -116,7 +116,7 @@ export default class Ci {
         .child(div().text_color(t.muted).truncate().child(r.workflowName))
         .when(this.scope === "all", (e) => e.child(div().max_w(120).truncate().child(r.headBranch)))
         .child(div().flex_1())
-        .child(r.event).child(running ? s.replace("_", " ") : duration(r.createdAt, r.updatedAt)).child(div().w(24).text_right().child(ago(r.createdAt))))
+        .child(r.event ?? "").child(running ? s.replace("_", " ") : duration(r.createdAt, r.updatedAt)).child(div().w(24).text_right().child(ago(r.createdAt))))
       .when(open, (e) => e.children(this.jobList(r.databaseId, t))
         .child(h_flex().pl(20).pt(4).gap(5).flex_wrap()
           .child(button(`run-web-${r.databaseId}`, "Open", () => openUrl(r.url), { glyph: "external" }))

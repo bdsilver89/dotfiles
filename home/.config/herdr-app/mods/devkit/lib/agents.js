@@ -21,10 +21,11 @@ export async function pickedArgv(on = null) {
   return list[0]?.run ?? ["claude"];
 }
 
-// A row of agent chips; `list` comes from installedAgents().
+// A row of agent chips; `list` comes from installedAgents(). Always an element:
+// it goes straight into .child(), which rejects null.
 export function agentPicker(id, list) {
-  const t = theme(), current = shared(PICK) ?? list[0]?.key;
-  if (!list?.length) return null;
+  const t = theme(), current = shared(PICK) ?? list?.[0]?.key;
+  if (!list?.length) return div().text_size(11).text_color(t.dim).child("No installed agents found on this machine; Start uses config.agent, else claude.");
   return h_flex().gap(4).items_center().flex_wrap().text_size(11)
     .child(div().text_color(t.dim).mr(2).child("Agent"))
     .children(list.map((a) => {
