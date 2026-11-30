@@ -5,11 +5,8 @@ import { layout, run } from "./host.js";
 export const PANEL = "dev-panel", STACK = "dev-panel-body";
 
 export const PANELS = [
-  { id: "inbox", label: "Inbox", icon: "inbox" },
-  { id: "files", label: "Files", icon: "files" },
   { id: "changes", label: "Changes", icon: "diff" },
-  { id: "prs", label: "PRs", icon: "pr" },
-  { id: "issues", label: "Issues", icon: "issue" },
+  { id: "files", label: "Files", icon: "files" },
   { id: "ci", label: "CI", icon: "ci" },
   { id: "slack", label: "Slack", icon: "chat" },
 ];

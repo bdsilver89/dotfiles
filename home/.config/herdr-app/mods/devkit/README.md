@@ -4,44 +4,38 @@ Developer panels for the `developer` layout (`layouts/developer.json`): Files,
 Changes, PRs, Issues, CI and Slack in a right-hand panel, and a status bar with
 branch, PR and check state. Every panel follows the focused pane's repo.
 
-## Panels
+## Work
 
-- **Files**: gitignore-aware tree (`git ls-files`), change markers that roll up
-  to folders, path filter, preview, open in a pane, edit in a split (`editor`).
-- **Changes**: Working / Staged / Branch (vs the merge base with
-  `origin/<default>`), per-file stage toggles, unified or side-by-side diff,
-  diff in a pane, commit staged changes.
-- **Inbox**: across all repos, review requests, your open PRs (failing checks,
-  changes requested, conflicts, ready to merge), issues assigned to you
-  (GitHub, Linear, Jira) and unread GitHub notifications. New items get a dot,
-  the top bar counts what needs you, and the status bar toasts new ones.
-- **PRs**: mine / review / all, by open / merged / closed. Review in Herdr
-  (Details has Conversation, Files and Checks tabs; Checks groups every check
-  by outcome with logs, watch, rerun failed and fix with agent;
-  "Review here": diff per file, inline threads you can resolve, click a line
-  to add a pending comment, reply, then submit the pending comments with
-  Comment / Approve / Request changes as one review), or start an agent
-  to review, address comments or fix CI in the PR's worktree. Merged or closed
-  PRs with a worktree offer "Remove worktree" (and "Clean up" for all of them).
-- **Boards** ("Sprint board" / "Cycle board" in Issues, or the palette): a tab
-  with a Jira board's columns for the active or next sprint (kanban boards show
-  open and recently closed issues), or a Linear team's active cycle by state.
-  Cards open details, start work in a worktree, show their agent, and move
-  between columns (Jira transitions, Linear states). The board button opens a
-  picker: recent boards first, and typing searches every Jira board by name on
-  the server (Linear: your teams). The filter box narrows cards by key, title,
-  assignee, type or status; "Only mine" shows yours.
-- **Issues**: GitHub (this repo), Linear and Jira (assigned to you). "Start in
-  worktree" creates a branch named after the issue under `worktrees.directory`
-  (from settings.json) and starts an agent with the issue as its task.
-- **CI**: GitHub Actions runs for this branch or all branches. Jobs, logs, watch,
-  rerun failed, fix with an agent, and a toast when a run on your branch ends.
-- **Slack**: mentions plus `slack.channels`. Expand a message for its thread
-  and a reply box; channel tabs have a composer. Open in Slack or send to an agent.
+**Work** in the top bar (or "Developer: work") opens one tab for every work
+item: **Inbox** (review requests, your PRs that need you, assigned issues,
+notifications across all repos), **Pull requests**, **GitHub issues**, **Linear**
+and **Jira**. Each source has saved views (number keys pick them): PRs mine /
+review requested / all / merged / closed; issues open / assigned / all repos /
+closed; Linear assigned / active cycle / closed; Jira assigned / sprint /
+closed, plus your own queries (`jira.views: [{ name, jql }]`,
+`github.views: [{ name, query }]` in config). Repo views follow the space's
+terminals and name the repository they read.
 
-Issues and PRs show the agent working on them (found by branch, or by the tab
-"Start here" opened) with a "Go to agent" button. Start buttons use the agent
-picked in the row's agent chips; the pick is remembered.
+**List** groups items by status; **Board** shows columns (a Jira board's own
+columns for the sprint view; pick the board from its button, with search).
+**Has workspace** keeps only items an agent or space is already on.
+
+Selecting an item opens a drawer: Start (a composer to confirm agent, worktree
+or this checkout, branch, base and task), Go to agent, Address comments / Fix
+CI for PRs, Move (Jira transitions, Linear states), Open, Pane, and the full
+details (PRs: Conversation, Files with inline review, Checks).
+
+Keys: `j`/`k` move, `h`/`l` board columns, `Enter` open, `Esc` close, `/`
+filter, `1`-`9` views, `[` `]` source, `b` list/board, `w` has workspace,
+`s` start, `g` go to agent, `o` open in browser, `m` move, `d` details pane,
+`r` refresh.
+
+## Side panel
+
+For the branch you're on: **Changes** (working / staged / vs base, stage,
+split diffs, commit), **Files** (gitignore-aware tree, previews, Markdown),
+**CI** (this branch's runs, logs, rerun, fix with agent) and **Slack**. The
+status bar names the branch, the issue it was started for, its PR and checks.
 
 ## Setup
 
@@ -84,11 +78,12 @@ GitHub uses the `gh` CLI's own login.
 The palette has a "Developer" group. To bind keys, add to your `keys.json`:
 
 ```json
-"layout:developer": { "cmd-shift-b": "devkit.toggle", "cmd-shift-g": "devkit.changes", "cmd-shift-r": "devkit.prs" }
+"layout:developer": { "cmd-shift-b": "devkit.toggle", "cmd-shift-g": "devkit.changes", "cmd-shift-j": "devkit.work" }
 ```
 
-Commands: `devkit.toggle`, `devkit.files`, `devkit.changes`, `devkit.prs`,
-`devkit.issues`, `devkit.ci`, `devkit.slack`.
+Commands: `devkit.work`, `devkit.work-inbox`, `devkit.work-prs`,
+`devkit.work-jira`, `devkit.work-linear`, `devkit.toggle`, `devkit.files`,
+`devkit.changes`, `devkit.ci`, `devkit.slack`, `devkit.setup`, `devkit.reload`.
 
 ## Developing
 

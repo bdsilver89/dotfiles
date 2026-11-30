@@ -76,11 +76,8 @@
                   "type": "stack",
                   "active": "changes",
                   "children": [
-                    { "id": "inbox", "type": "block", "content": { "mod": "devkit", "props": { "view": "inbox" } } },
                     { "id": "files", "type": "block", "content": { "mod": "devkit", "props": { "view": "files" } } },
                     { "id": "changes", "type": "block", "content": { "mod": "devkit", "props": { "view": "changes" } } },
-                    { "id": "prs", "type": "block", "content": { "mod": "devkit", "props": { "view": "prs" } } },
-                    { "id": "issues", "type": "block", "content": { "mod": "devkit", "props": { "view": "issues" } } },
                     { "id": "ci", "type": "block", "content": { "mod": "devkit", "props": { "view": "ci" } } },
                     { "id": "slack", "type": "block", "content": { "mod": "devkit", "props": { "view": "slack" } } }
                   ]

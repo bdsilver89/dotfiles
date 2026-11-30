@@ -11,6 +11,36 @@
       "words": "devkit orca layout"
     },
     {
+      "title": "Developer: work",
+      "command": "devkit.work",
+      "group": "Developer",
+      "words": "issues prs inbox board tasks jira linear github"
+    },
+    {
+      "title": "Developer: work \u00b7 inbox",
+      "command": "devkit.work-inbox",
+      "group": "Developer",
+      "words": "needs you review requested notifications"
+    },
+    {
+      "title": "Developer: work \u00b7 pull requests",
+      "command": "devkit.work-prs",
+      "group": "Developer",
+      "words": "pr review"
+    },
+    {
+      "title": "Developer: work \u00b7 Jira board",
+      "command": "devkit.work-jira",
+      "group": "Developer",
+      "words": "sprint scrum kanban"
+    },
+    {
+      "title": "Developer: work \u00b7 Linear board",
+      "command": "devkit.work-linear",
+      "group": "Developer",
+      "words": "cycle"
+    },
+    {
       "title": "Developer: set up integrations",
       "command": "devkit.setup",
       "group": "Developer",
@@ -29,18 +59,6 @@
       "words": "panel sidebar"
     },
     {
-      "title": "Developer: board",
-      "command": "devkit.board",
-      "group": "Developer",
-      "words": "jira sprint linear cycle kanban scrum"
-    },
-    {
-      "title": "Developer: inbox",
-      "command": "devkit.inbox",
-      "group": "Developer",
-      "words": "notifications reviews assigned attention"
-    },
-    {
       "title": "Developer: files",
       "command": "devkit.files",
       "group": "Developer",
@@ -51,18 +69,6 @@
       "command": "devkit.changes",
       "group": "Developer",
       "words": "diff git stage commit"
-    },
-    {
-      "title": "Developer: pull requests",
-      "command": "devkit.prs",
-      "group": "Developer",
-      "words": "pr github review"
-    },
-    {
-      "title": "Developer: issues",
-      "command": "devkit.issues",
-      "group": "Developer",
-      "words": "github linear jira tickets"
     },
     {
       "title": "Developer: CI",
@@ -76,5 +82,6 @@
       "group": "Developer",
       "words": "messages mentions"
     }
-  ]
+  ],
+  "focusable": true
 }

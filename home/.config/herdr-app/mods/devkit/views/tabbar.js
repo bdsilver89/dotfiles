@@ -7,6 +7,7 @@ import { spaces, panes, run, openOverlay, theme, window, layout, settings, share
 import { PANELS, PANEL, STACK, panelState, showPanel } from "../lib/panels.js";
 import { icon } from "../lib/ctx.js";
 import { openSetup } from "./setup.js";
+import { openWork } from "../lib/open.js";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -88,6 +89,17 @@ export default class TabBar {
         .on_click((_e, cx) => { cx.stop_propagation(); run("tab.close", { id: c.id }); }).child(svg(icon("close")).size(12))));
   }
 
+  // Opens the Work tab (issues, PRs, boards); counts what needs you.
+  workButton(t) {
+    const space = spaces().find((s) => s.active), shown = space?.tabs.find((x) => x.active)?.name === "Work";
+    const n = Number(shared("devkit.inbox.count")) || 0;
+    return h_flex().id("tb-work").h(26).px(9).gap(5).flex_none().items_center().rounded(6).text_size(12)
+      .bg(shown ? t.selected : t.chrome).text_color(shown ? t.foreground : t.muted).hover((s) => s.bg(t.hover))
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(() => openWork()).tooltip("Work: issues, pull requests and boards")
+      .child(svg(icon("inbox")).size(14)).child("Work")
+      .when(n > 0, (e) => e.child(div().px(5).h(15).flex().items_center().rounded(8).bg(t.accent).text_color(t.accent_foreground).text_size(10).font_semibold().child(String(n))));
+  }
+
   render(_cx) {
     const t = theme(), space = spaces().find((s) => s.active), shown = space?.tabs ?? [];
     const active = shown.findIndex((c) => c.active);
@@ -104,15 +116,15 @@ export default class TabBar {
       return h_flex().id(`panel-${p.id}`).h(26).px(8).gap(5).flex_none().items_center().rounded(6).text_size(12)
         .bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted).hover((s) => s.bg(t.hover))
         .on_mouse_down("left", stop).on_click(() => showPanel(p.id))
-        .child(svg(icon(p.icon)).size(14)).child(p.label)
-        .when(p.id === "inbox" && Number(shared("devkit.inbox.count")) > 0, (e) => e.child(div().px(5).h(15).flex().items_center().rounded(8)
-          .bg(t.accent).text_color(t.accent_foreground).text_size(10).font_semibold().child(String(shared("devkit.inbox.count")))));
+        .child(svg(icon(p.icon)).size(14)).child(p.label);
     };
     return h_flex().size_full().min_w(0).px(10).pl(lights).gap(3).items_center().bg(t.chrome).border_b(1).border_color(t.border)
       .on_mouse_up("left", () => { this.pressed = null; }).on_scroll_wheel((e) => this.wheel(e))
       .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full().items_center().gap(3).overflow_x_scrollbar().track_scroll(this.scroll)
         .children(shown.map((c, i) => this.tab(c, i, shown, space, active, t))))
       .child(plain("tab-new", svg(icon("plus")).size(14), () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 })))
+      .child(div().w(1).h(16).mx(4).bg(t.border))
+      .child(this.workButton(t))
       .when(ps.present, (el) => el.child(div().w(1).h(16).mx(4).bg(t.border)).children(PANELS.map(panelButton)))
       .child(plain("dev-setup", svg(icon("settings")).size(14), () => openSetup()).tooltip("Developer setup: tokens and integrations"))
       .when(Boolean(w?.buttons), (el) => el

@@ -21,8 +21,11 @@ export default class Detail {
       this.checks = new PrChecks(p); this.checks.init(cx);
     }
     this.load(cx);
-    cx.timer.every(60000, (cx) => { if (window()?.visible !== false) this.load(cx, true); });
+    this.timer = cx.timer.every(60000, (cx) => { if (window()?.visible !== false) this.load(cx, true); });
   }
+
+  // Also used when the Work drawer swaps items: stop this copy's refreshes.
+  close() { this.timer?.cancel(); this.checks?.close(); }
 
   load(cx, force = false) {
     if (this.loading) return;

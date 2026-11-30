@@ -1,0 +1,170 @@
+// The Work tab's data: sources, their saved views, and loaders that return one
+// item shape for every source, plus board columns where the source has them.
+//
+// item: { id, source, kind: "pr" | "issue" | "other", key, title, url, status,
+//   group, assignee, labels, updatedAt, body, number, slug, uid, why, needs,
+//   checks, review, draft, branch, link, done }
+import { location, repoInfo, config, cached, invalidate, ghHost, ghJson } from "./ctx.js";
+import { listPrs, listIssues } from "./github.js";
+import { fetchInbox, attention } from "./inbox.js";
+import { linearIssues, linearReady, jiraIssues, jiraReady, jira, adfText, jiraCreds } from "./trackers.js";
+import { jiraBoards, jiraSprints, jiraBoard, linearTeams, linearBoard } from "./boards.js";
+import { rollup } from "./ui.js";
+import { slug } from "./work.js";
+import { linkKey } from "./links.js";
+import { shared } from "./host.js";
+
+export const SOURCES = [
+  { id: "inbox", label: "Inbox" },
+  { id: "prs", label: "Pull requests" },
+  { id: "github", label: "GitHub issues" },
+  { id: "linear", label: "Linear" },
+  { id: "jira", label: "Jira" },
+];
+
+// Built-in views per source; Jira and GitHub add config's saved queries.
+export async function viewsFor(source) {
+  const cfg = await config();
+  switch (source) {
+    case "inbox": return [{ id: "needs", label: "Needs you" }, { id: "all", label: "Everything" }];
+    case "prs": return [{ id: "mine", label: "Mine" }, { id: "review", label: "Review requested" }, { id: "open", label: "All open" }, { id: "merged", label: "Merged" }, { id: "closed", label: "Closed" }];
+    case "github": return [{ id: "open", label: "Open" }, { id: "mine", label: "Assigned to me" }, { id: "everywhere", label: "Mine, all repos" }, { id: "closed", label: "Closed" },
+      ...(cfg.github?.views ?? []).map((v, i) => ({ id: `q${i}`, label: v.name, query: v.query }))];
+    case "linear": return [{ id: "mine", label: "Assigned to me" }, { id: "cycle", label: "Active cycle", board: true }, { id: "closed", label: "Closed" }];
+    case "jira": return [{ id: "mine", label: "Assigned to me" }, { id: "sprint", label: "Sprint", board: true }, { id: "closed", label: "Closed" },
+      ...(cfg.jira?.views ?? []).map((v, i) => ({ id: `q${i}`, label: v.name, jql: v.jql }))];
+  }
+  return [];
+}
+
+export async function sourceReady(source) {
+  if (source === "linear") return linearReady().catch(() => false);
+  if (source === "jira") return jiraReady().catch(() => false);
+  return true;
+}
+
+// Which repository a repo-scoped view read (the space's), so it's never a guess.
+const repoNote = (repo) => `${repo.slug}${repo.branch ? ` · ${repo.branch}` : ""}${repo.on ? ` · ${repo.on}` : ""}`;
+
+const kindGroup = (k) => (k === "progress" ? "In progress" : k === "done" ? "Done" : "To do");
+
+function ghIssue(i, repoSlug) {
+  const slugOf = i.repository?.nameWithOwner ?? repoSlug;
+  const closed = i.state === "CLOSED" || i.state === "closed";
+  const progress = (i.labels ?? []).some((l) => /in.?progress|doing|wip/i.test(l.name));
+  const kind = closed ? "done" : progress ? "progress" : "todo";
+  return {
+    id: i.url, source: "github", kind: "issue", key: `#${i.number}`, number: i.number, slug: slugOf, repo: slugOf?.split("/")[1],
+    title: i.title, url: i.url, status: closed ? (i.stateReason === "NOT_PLANNED" ? "Not planned" : "Closed") : progress ? "In progress" : "Open",
+    group: kindGroup(kind), statusKind: kind, done: closed, labels: (i.labels ?? []).map((l) => l.name), updatedAt: i.updatedAt, body: i.body ?? "",
+    assignee: (i.assignees ?? []).map((a) => a.login).join(", ") || null,
+    branch: `${i.number}-${slug(i.title, 40)}`, link: linkKey("github", `${slugOf}#${i.number}`),
+  };
+}
+
+function ghPr(pr, repo) {
+  const checks = rollup(pr.statusCheckRollup);
+  const done = pr.state !== "OPEN";
+  const group = pr.state === "MERGED" ? "Merged" : pr.state === "CLOSED" ? "Closed" : pr.isDraft ? "Draft"
+    : pr.reviewDecision === "CHANGES_REQUESTED" ? "Changes requested" : pr.reviewDecision === "APPROVED" ? "Approved" : "Needs review";
+  return {
+    id: pr.url, source: "prs", kind: "pr", key: `#${pr.number}`, number: pr.number, slug: repo.slug, repo: repo.name,
+    title: pr.title, url: pr.url, status: group, group, done, draft: pr.isDraft, checks, review: pr.reviewDecision,
+    assignee: pr.author?.login ?? null, labels: [], updatedAt: pr.updatedAt, body: pr.body ?? "", headRefName: pr.headRefName,
+    additions: pr.additions, deletions: pr.deletions, branch: pr.headRefName, link: linkKey("pr", `${repo.slug}#${pr.number}`),
+  };
+}
+
+function tracker(source, i) {
+  return {
+    ...i, id: i.url ?? i.key, source, kind: "issue", status: i.state ?? i.status ?? "", group: i.group ?? kindGroup(i.stateKind),
+    done: i.stateKind === "done", assignee: i.assignee ?? null, labels: i.labels ?? [],
+    branch: i.branch ?? `${String(i.key ?? "issue").toLowerCase()}-${slug(i.title, 40)}`, link: linkKey(source, i.key),
+  };
+}
+
+async function jiraSearch(jql) {
+  const { site } = await jiraCreds();
+  const params = new URLSearchParams({ jql, maxResults: "100", fields: "summary,status,priority,labels,updated,description,assignee,issuetype" });
+  const data = await jira(`/rest/api/3/search/jql?${params}`);
+  return (data.issues ?? []).map((i) => {
+    const cat = i.fields.status?.statusCategory?.key;
+    const kind = cat === "indeterminate" ? "progress" : cat === "done" ? "done" : "todo";
+    return tracker("jira", {
+      key: i.key, title: i.fields.summary, url: `${site}/browse/${i.key}`, state: i.fields.status?.name ?? "", group: i.fields.status?.name ?? kindGroup(kind), stateKind: kind,
+      labels: [i.fields.priority?.name, ...(i.fields.labels ?? [])].filter(Boolean), updatedAt: i.fields.updated,
+      body: adfText(i.fields.description).trim(), assignee: i.fields.assignee?.displayName ?? null, type: i.fields.issuetype?.name ?? null,
+    });
+  });
+}
+
+// { items, columns?: [names in order], board?, boards?, note? } for a source's view.
+export async function loadView(source, view, { force = false, jiraBoardId, linearTeamId } = {}) {
+  if (force) { invalidate("inbox:"); invalidate("prs:"); invalidate("issues:"); invalidate("linear:"); invalidate("jira:"); invalidate("board:"); invalidate("work:"); }
+  const { cwd, on } = location();
+  const needRepo = async () => {
+    const repo = await repoInfo(cwd, on);
+    if (!repo?.slug) throw new Error(repo ? "This space's repository has no GitHub remote named origin." : "Open the Work tab from a space in a GitHub repository.");
+    return repo;
+  };
+  switch (source) {
+    case "inbox": {
+      const all = await fetchInbox();
+      const items = (view.id === "needs" ? attention(all) : all).map((i) => ({
+        ...i, group: { review: "Needs your review", mine: "Your pull requests", assigned: "Assigned to you", notifications: "Notifications" }[i.section] ?? "Other",
+        status: i.why ?? i.section, done: false, branch: i.branch ?? null,
+        link: i.kind === "pr" ? linkKey("pr", `${i.slug}#${i.number}`) : i.source === "github" ? linkKey("github", `${i.slug}#${i.number}`) : linkKey(i.source, i.key),
+        key: i.source === "github" ? `#${i.number ?? ""}` : i.key,
+      }));
+      return { items, columns: ["Needs your review", "Your pull requests", "Assigned to you", "Notifications"] };
+    }
+    case "prs": {
+      const repo = await needRepo();
+      const [filter, state] = { mine: ["mine", "open"], review: ["review", "open"], open: ["all", "open"], merged: ["all", "merged"], closed: ["all", "closed"] }[view.id];
+      const items = (await listPrs(repo, filter, state)).map((pr) => ghPr(pr, repo));
+      return { items, repo, note: repoNote(repo), columns: ["Draft", "Needs review", "Changes requested", "Approved", "Merged", "Closed"] };
+    }
+    case "github": {
+      if (view.id === "everywhere" || view.query) {
+        const q = view.query ?? "assignee:@me state:open";
+        const h = await ghHost();
+        const found = await cached(`work:gh:${q}`, 60000, () => ghJson(h.cwd, ["search", "issues", ...q.split(/\s+/).filter(Boolean), "--limit", "50",
+          "--json", "number,title,url,repository,state,labels,updatedAt,body,assignees"], h.on));
+        return { items: found.filter((i) => !String(i.url).includes("/pull/")).map((i) => ghIssue(i)), columns: ["To do", "In progress", "Done"] };
+      }
+      const repo = await needRepo();
+      const [filter, state] = { open: ["all", "open"], mine: ["mine", "open"], closed: ["all", "closed"] }[view.id];
+      return { items: (await listIssues(repo, filter, state)).map((i) => ghIssue(i, repo.slug)), repo, note: repoNote(repo), columns: ["To do", "In progress", "Done"] };
+    }
+    case "linear": {
+      if (view.id !== "cycle") return { items: (await linearIssues(view.id === "closed" ? "closed" : "open")).map((i) => tracker("linear", i)), columns: ["To do", "In progress", "Done"] };
+      const { me, teams } = await linearTeams();
+      const team = teams.find((t) => t.id === linearTeamId) ?? teams.find((t) => t.cycle) ?? teams[0];
+      if (!team) return { items: [], note: "No Linear teams found." };
+      const board = await linearBoard(team, me, force);
+      const items = board.columns.flatMap((c) => c.cards.map((x) => tracker("linear", { ...x, state: x.status, group: c.name, stateKind: /done|complete/i.test(c.name) ? "done" : "todo" })));
+      return { items, columns: board.columns.map((c) => c.name), teams, team, note: team.cycle ? `Cycle ${team.cycle.number}${team.cycle.name ? ` · ${team.cycle.name}` : ""}` : "No active cycle: open issues" };
+    }
+    case "jira": {
+      if (view.jql) return { items: await jiraSearch(view.jql) };
+      if (view.id !== "sprint") return { items: (await jiraIssues(view.id === "closed" ? "closed" : "open")).map((i) => tracker("jira", { ...i, group: i.state })) };
+      const boards = await jiraBoards();
+      const picked = shared("devkit.board.jira.picked");
+      const board = boards.find((b) => b.id === jiraBoardId) ?? (picked?.id === jiraBoardId ? picked : null) ?? boards.find((b) => b.type === "scrum") ?? boards[0];
+      if (!board) return { items: [], note: "No Jira boards found." };
+      const sprints = await jiraSprints(board).catch(() => []);
+      const sprint = sprints.find((s) => s.state === "active") ?? sprints[0] ?? null;
+      const data = await jiraBoard(board, sprint?.id, force);
+      const items = data.columns.flatMap((c) => c.cards.map((x) => tracker("jira", { ...x, state: x.status, group: c.name, stateKind: "todo" })));
+      return { items, columns: data.columns.map((c) => c.name), board, note: sprint ? `${sprint.state === "active" ? "Active sprint" : "Next sprint"}: ${sprint.name}` : "No sprint: open and recently closed issues" };
+    }
+  }
+  return { items: [] };
+}
+
+// Board columns: the source's own, else the groups in a sensible order.
+export function columnsOf(result) {
+  const seen = [...new Set(result.items.map((i) => i.group))];
+  const known = (result.columns ?? []).filter((c) => seen.includes(c) || result.board || result.team);
+  return [...known, ...seen.filter((g) => !known.includes(g))];
+}

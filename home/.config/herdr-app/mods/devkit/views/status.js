@@ -4,13 +4,17 @@ import { div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { theme, agents, nextCommand, checking, window, run, shared, setShared, notify } from "../lib/host.js";
 import { fetchInbox, attention, markSeen } from "../lib/inbox.js";
-import { location, locationKey, repoInfo, icon } from "../lib/ctx.js";
+import { location, locationKey, repoInfo, icon, openUrl } from "../lib/ctx.js";
 import { currentPr, aheadBehind } from "../lib/github.js";
 import { PANELS, showPanel, togglePanel } from "../lib/panels.js";
-import { checkColor, rollup } from "../lib/ui.js";
+import { checkColor, rollup, str } from "../lib/ui.js";
 import { openSetup } from "./setup.js";
 import { runPending } from "../lib/confirm.js";
-import { openBoard } from "./board.js";
+import { openWork } from "../lib/open.js";
+
+// devkit.<command> → what the Work tab opens on. The old panel names still work.
+const WORK = { work: {}, "work-inbox": { source: "inbox" }, inbox: { source: "inbox" }, "work-prs": { source: "prs" }, prs: { source: "prs" },
+  issues: { source: "github" }, "work-jira": { source: "jira", mode: "board" }, "work-linear": { source: "linear", mode: "board" }, board: { mode: "board" } };
 
 export default class Status {
   init(_p, cx) {
@@ -22,7 +26,7 @@ export default class Status {
         if (c === "toggle") togglePanel();
         else if (c === "setup") openSetup();
         else if (c === "pending") await runPending();
-        else if (c === "board") openBoard();
+        else if (c in WORK) openWork(WORK[c]);
         else if (c === "reload") { run("layout.switch", { name: "main" }); run("layout.switch", { name: "developer" }); }
         else if (PANELS.some((p) => p.id === c)) showPanel(c, { toggle: false });
         cx.notify();
@@ -67,11 +71,18 @@ export default class Status {
     });
   }
 
+  // The issue this branch was started for (recorded when work started).
+  issueLink() {
+    const branch = this.repo?.branch;
+    if (!branch) return null;
+    return Object.values(shared("devkit.links") ?? {}).find((l) => l.branch === branch && l.key && (l.on ?? null) === (this.repo.on ?? null)) ?? null;
+  }
+
   chip(id, glyph, text, color, onClick, tip) {
     const t = theme();
     return h_flex().id(id).h(20).px(6).gap(5).items_center().rounded(5).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground))
       .when(Boolean(tip), (e) => e.tooltip(tip)).on_click(onClick)
-      .child(svg(icon(glyph)).size(12).when(Boolean(color), (e) => e.text_color(color))).child(text);
+      .child(svg(icon(glyph)).size(12).when(Boolean(color), (e) => e.text_color(color))).child(str(text));
   }
 
   render(cx) {
@@ -85,7 +96,8 @@ export default class Status {
       .when(Boolean(repo?.branch), (e) => e.child(this.chip("st-branch", "branch",
         `${repo.branch}${ab && (ab.ahead || ab.behind) ? `  ↑${ab.ahead} ↓${ab.behind}` : ""}`, null, () => showPanel("changes", { toggle: false }), `${repo.name} · show changes`)))
       .when(Boolean(pr), (e) => e.child(this.chip("st-pr", "pr", `#${pr.number}${pr.isDraft ? " draft" : ""}`, pr.reviewDecision ? checkColor(pr.reviewDecision) : t.accent,
-        () => showPanel("prs", { toggle: false }), pr.title)))
+        () => openWork({ source: "prs" }), pr.title)))
+      .when(Boolean(this.issueLink()), (e) => { const l = this.issueLink(); return e.child(this.chip("st-issue", "issue", l.key, t.accent, () => openUrl(l.url), l.title)); })
       .when(Boolean(pr) && checks !== "none", (e) => e.child(this.chip("st-ci", ciGlyph, checks, checkColor(checks), () => showPanel("ci", { toggle: false }), "Checks for this PR")))
       .child(h_flex().gap(5).items_center().px(4).child(div().size(6).rounded(3).bg(list.some((a) => a.status === "working") ? t.working : t.dim))
         .child(`${list.length} ${list.length === 1 ? "agent" : "agents"}`)

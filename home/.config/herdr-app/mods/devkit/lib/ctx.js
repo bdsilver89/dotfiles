@@ -7,11 +7,17 @@ const MOD = "mods/devkit";
 const memo = globalThis[Symbol.for("devkit.memo.v1")] ??= new Map();
 
 // The focused pane's folder and machine, like the shipped Files/Changes panels.
+// A mod pane (the Work tab, a details pane) has no folder of its own: then a
+// terminal in the same tab, then any in the space. A space is where its
+// terminals are now; the folder it was made in is only the last resort.
 export function location() {
-  const space = spaces().find((s) => s.active), f = focused();
-  const pane = f?.pane ? panes().find((p) => p.pane === f.pane) : null;
+  const space = spaces().find((s) => s.active), f = focused(), all = panes();
+  const pane = f?.pane ? all.find((p) => p.pane === f.pane) : null;
   const on = f?.pane === null ? (f.terminal?.includes("/") ? f.terminal.split("/")[0] : null) : space?.machine ?? null;
-  return { cwd: pane?.cwd || f?.cwd || space?.folder || null, on, space };
+  const tabs = new Set((space?.tabs ?? []).map((t) => t.id));
+  const sibling = pane && !pane.cwd ? all.find((p) => p.tab === pane.tab && p.cwd)?.cwd : null;
+  const anyInSpace = all.find((p) => tabs.has(p.tab) && p.cwd)?.cwd;
+  return { cwd: pane?.cwd || f?.cwd || sibling || anyInSpace || space?.folder || null, on, space };
 }
 export const locationKey = () => { const { cwd, on } = location(); return JSON.stringify([cwd, on]); };
 

@@ -50,9 +50,10 @@ export async function existingCheckout(repo, branch) {
 // Opens an agent on `task`: in an existing checkout of `branch`, else in a new
 // worktree made from origin/<base> (or by `gh pr checkout` for a PR).
 // `link` (a links.js key) records the branch, so the item shows its agent.
-export async function startWork({ repo, branch, task, name, pr, link }) {
+// `meta` ({ key, title, url }) is kept with the link, so the status bar can name the item.
+export async function startWork({ repo, branch, task, name, pr, link, base: baseOverride, meta }) {
   const on = repo.on, argv = await pickedArgv(on);
-  if (link) remember(link, { branch, on });
+  if (link) remember(link, { branch, on, ...(meta ?? {}) });
   try {
     let path = await existingCheckout(repo, branch);
     if (!path) {
@@ -66,7 +67,7 @@ export async function startWork({ repo, branch, task, name, pr, link }) {
         if (!co.ok) throw new Error(co.err);
       } else {
         const cfg = await config();
-        const base = cfg.base_branch || repo.defaultBranch;
+        const base = baseOverride || cfg.base_branch || repo.defaultBranch;
         await git(repo.main, ["fetch", "--quiet", "origin", base], on, { timeout: 120000 });
         const exists = (await git(repo.main, ["show-ref", "--verify", "--quiet", `refs/heads/${branch}`], on)).ok;
         const add = await git(repo.main, exists ? ["worktree", "add", path, branch] : ["worktree", "add", "--no-track", "-b", branch, path, `origin/${base}`], on);
@@ -85,9 +86,9 @@ export async function startWork({ repo, branch, task, name, pr, link }) {
 }
 
 // An agent on `task` in a new tab of the current space, no worktree.
-export async function startHere({ task, name, folder, on, link }) {
+export async function startHere({ task, name, folder, on, link, meta, branch }) {
   const space = spaces().find((s) => s.active);
-  if (link && space) remember(link, { space: space.id, tabName: name, on });
+  if (link && space) remember(link, { space: space.id, tabName: name, on, branch: branch ?? null, ...(meta ?? {}) });
   run("tab.new", { name, argv: await pickedArgv(on), task, folder });
 }
 

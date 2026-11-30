@@ -22,10 +22,12 @@ export default class PrChecks {
   init(cx) {
     this.checks = null; this.expanded = null;
     this.load(cx);
-    cx.timer.every(15000, (cx) => {
+    this.timer = cx.timer.every(15000, (cx) => {
       if (window()?.visible !== false && (this.checks ?? []).some((c) => c.bucket === "pending")) this.load(cx, true);
     });
   }
+
+  close() { this.timer?.cancel(); }
 
   load(cx, force = false) {
     if (this.loading) return;
