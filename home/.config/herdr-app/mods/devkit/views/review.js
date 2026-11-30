@@ -6,7 +6,7 @@
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, Input } from "gpui-base";
 import { theme, settings, notify, home, appHome, shared, setShared, readTextFile, writeTextFile } from "../lib/host.js";
-import { gh, ghJson, ago, icon, cached, invalidate, repoInfo } from "../lib/ctx.js";
+import { gh, ghJson, sh, ago, icon, cached, invalidate, repoInfo, ghHost } from "../lib/ctx.js";
 import { parse } from "../lib/diff.js";
 import { button, markdown, scrollArea, errorBox, newInput, pill } from "../lib/ui.js";
 
@@ -28,7 +28,7 @@ function splitDiff(text) {
 
 export default class PrReview {
   // p.slug (owner/repo) works without a local checkout; else gh uses p.root's remote.
-  constructor(p) { this.p = { ...p, root: p.root || home(), on: p.on ?? null }; this.R = p.slug ? ["-R", p.slug] : []; this.base = p.slug ? `repos/${p.slug}` : "repos/{owner}/{repo}";
+  constructor(p) { this.p = { ...p, root: p.root ?? null, on: p.on ?? null }; this.located = Boolean(p.root); this.R = p.slug ? ["-R", p.slug] : []; this.base = p.slug ? `repos/${p.slug}` : "repos/{owner}/{repo}";
     this.slug = p.slug ?? null; // resolved from the checkout's remote on load when not given
   }
 
@@ -43,12 +43,14 @@ export default class PrReview {
   }
 
   load(cx, force = false) {
-    const { root, on, number } = this.p;
-    const id = this.p.slug ?? root;
+    const id = this.p.slug ?? this.p.root, number = this.p.number;
     if (force) invalidate(`review:${id}:${number}`);
     this.loading = true;
     cx.spawn(async (cx) => {
       try {
+        // Opened by slug alone: run gh wherever it's logged in (this computer or a remote).
+        if (!this.located) { const h = await ghHost(); this.p.root = h.cwd; this.p.on = h.on; this.located = true; }
+        const { root, on } = this.p;
         const [diff, head, comments] = await cached(`review:${id}:${number}`, 20000, () => Promise.all([
           gh(root, ["pr", "diff", String(number), ...this.R, "--color=never"], on).then((r) => { if (!r.ok) throw new Error(r.err); return r.out; }),
           ghJson(root, ["pr", "view", String(number), ...this.R, "--json", "headRefOid"], on).then((x) => x.headRefOid),
@@ -84,9 +86,9 @@ export default class PrReview {
     if (!this.slug) return;
     const [owner, name] = this.slug.split("/");
     if (force) invalidate(`threads:${this.slug}:${this.p.number}`);
-    const r = await cached(`threads:${this.slug}:${this.p.number}`, 20000, () => ghJson(home(), ["api", "graphql",
+    const r = await cached(`threads:${this.slug}:${this.p.number}`, 20000, () => ghJson(this.p.root, ["api", "graphql",
       "-f", "query=query($owner:String!,$name:String!,$n:Int!){ repository(owner:$owner,name:$name){ pullRequest(number:$n){ reviewThreads(first:100){ nodes{ id isResolved comments(first:1){ nodes{ databaseId } } } } } } }",
-      "-F", `owner=${owner}`, "-F", `name=${name}`, "-F", `n=${this.p.number}`], null)).catch(() => null);
+      "-F", `owner=${owner}`, "-F", `name=${name}`, "-F", `n=${this.p.number}`], this.p.on)).catch(() => null);
     this.resolved = new Map();
     for (const n of r?.data?.repository?.pullRequest?.reviewThreads?.nodes ?? []) {
       const first = n.comments.nodes[0]?.databaseId;
@@ -101,7 +103,7 @@ export default class PrReview {
     cx.spawn(async (cx) => {
       try {
         const op = info.resolved ? "unresolveReviewThread" : "resolveReviewThread";
-        await this.api(["api", "graphql", "-f", `query=mutation($id:ID!){ ${op}(input:{threadId:$id}){ thread{ isResolved } } }`, "-F", `id=${info.thread}`], home(), null);
+        await this.api(["api", "graphql", "-f", `query=mutation($id:ID!){ ${op}(input:{threadId:$id}){ thread{ isResolved } } }`, "-F", `id=${info.thread}`], this.p.root, this.p.on);
         info.resolved = !info.resolved; this.shown.delete(th.id);
         invalidate(`threads:${this.slug}:${this.p.number}`);
       } catch (e) { notify({ title: "Couldn't change thread", body: String(e.message).slice(0, 300), level: "error" }); }
@@ -166,9 +168,16 @@ export default class PrReview {
           const event = { approve: "APPROVE", "request-changes": "REQUEST_CHANGES", comment: "COMMENT" }[kind];
           const json = JSON.stringify({ commit_id: this.head, event, ...(body ? { body } : {}),
             comments: pending.map((c) => ({ path: c.path, line: c.line, side: c.side, body: c.body })) });
-          const file = `${appHome()}/.devkit-review.json`;
-          await writeTextFile(file, json, await readTextFile(file));
-          await this.api(["api", "-X", "POST", `repos/${this.slug}/pulls/${this.p.number}/reviews`, "--input", file], home(), null);
+          const path = `repos/${this.slug}/pulls/${this.p.number}/reviews`;
+          if (this.p.on) {
+            // gh runs on a remote (Unix) machine, where a local file doesn't exist: pipe the JSON in.
+            const r = await sh("sh", ["-c", 'printf %s "$1" | gh api -X POST "$2" --input -', "sh", json, path], { on: this.p.on, timeout: 60000 });
+            if (!r.ok) throw new Error(r.err || "gh api failed");
+          } else {
+            const file = `${appHome()}/.devkit-review.json`;
+            await writeTextFile(file, json, await readTextFile(file));
+            await this.api(["api", "-X", "POST", path, "--input", file], this.p.root, this.p.on);
+          }
           this.pending = [];
           this.load(cx, true);
         } else {

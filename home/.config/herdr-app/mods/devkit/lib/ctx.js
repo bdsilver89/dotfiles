@@ -1,6 +1,6 @@
 // Where the developer panels point: the focused pane's repo, plus shared helpers
 // for running git/gh there, reading config and resolving tokens.
-import { spaces, panes, focused, exec, readTextFile, writeTextFile, appHome, run, window, shared, setShared } from "./host.js";
+import { spaces, panes, focused, exec, readTextFile, writeTextFile, appHome, run, window, shared, setShared, machines, home } from "./host.js";
 import { readKeyring } from "./secrets.js";
 
 const MOD = "mods/devkit";
@@ -28,6 +28,27 @@ export async function sh(command, args, { cwd, on, timeout } = {}) {
 export const READ = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "diff.autoRefreshIndex=false"];
 export const git = (root, args, on, opts = {}) => sh("git", [...READ, ...args], { cwd: root, on, ...opts });
 export const gh = (root, args, on, opts = {}) => sh("gh", args, { cwd: root, on, timeout: 45000, ...opts });
+
+// `gh api user` on this computer, then on each connected machine: [{ on, login, err }].
+export function ghLogins(ttl = 300000) {
+  return cached("gh:logins", ttl, async () => {
+    const names = [null, ...machines().filter((m) => m.name && m.layout === "ready").map((m) => m.name)];
+    return Promise.all(names.map(async (on) => {
+      const r = await sh("gh", ["api", "user", "--jq", ".login"], { on, timeout: 20000 });
+      return { on, login: r.ok ? r.out.trim() || null : null, err: r.ok ? null : r.code === -1 ? "gh not found" : /auth login|not logged/i.test(r.err) ? "not logged in" : r.err.split("\n")[0].slice(0, 100) };
+    }));
+  });
+}
+
+// Where to run gh for work not tied to a checkout (the inbox, a PR by slug):
+// this computer if gh is logged in here, else the first machine where it is.
+// { on, cwd } (cwd undefined on a remote machine: its home), or throws.
+export async function ghHost() {
+  const all = await ghLogins();
+  const hit = all.find((x) => x.login && x.on === null) ?? all.find((x) => x.login);
+  if (!hit) throw new Error("gh isn't logged in on this computer or any connected machine. Run `gh auth login` on one of them.");
+  return { on: hit.on, cwd: hit.on ? undefined : home() };
+}
 
 export async function ghJson(root, args, on) {
   const r = await gh(root, args, on);

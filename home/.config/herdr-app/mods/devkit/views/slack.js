@@ -6,6 +6,7 @@ import { theme, window, notify } from "../lib/host.js";
 import { config, secret, cached, invalidate, openUrl, ago, location, repoInfo, configVersion } from "../lib/ctx.js";
 import { openSetup } from "./setup.js";
 import { startHere } from "../lib/work.js";
+import { readJson } from "../lib/trackers.js";
 import { header, iconButton, segmented, button, empty, errorBox, scrollArea, newInput } from "../lib/ui.js";
 
 const users = globalThis[Symbol.for("devkit.slackUsers.v1")] ??= new Map();
@@ -16,7 +17,7 @@ async function api(method, params = {}, post = false) {
   const r = post
     ? await fetch(`https://slack.com/api/${method}`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json; charset=utf-8" }, body: JSON.stringify(params) })
     : await fetch(`https://slack.com/api/${method}?${new URLSearchParams(params)}`, { headers: { Authorization: `Bearer ${token}` } });
-  const body = await r.json();
+  const body = await readJson(r, "Slack", method);
   if (!body.ok) throw new Error(`${method}: ${body.error}${body.needed ? ` (needs ${body.needed})` : ""}`);
   return body;
 }

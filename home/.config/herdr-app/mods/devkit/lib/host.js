@@ -14,6 +14,7 @@ export const knownAgents = fn("knownAgents", async () => []);
 export const watchFolder = fn("watchFolder", () => Object.assign(Promise.reject(new Error("watchFolder unavailable")), { cancel() {} }));
 export const nextCommand = fn("nextCommand", () => new Promise(() => {}));
 export const notify = fn("notify", () => null);
+export const machines = fn("machines", () => [{ name: null, layout: "ready" }]);
 export const home = fn("home", () => H.appHome?.().replace(/[\\/]\.config[\\/]herdr-app$/, "") ?? "");
 
 // Core: present in every Herdr that runs mods.

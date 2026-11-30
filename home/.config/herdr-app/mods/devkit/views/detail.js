@@ -4,7 +4,7 @@
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { theme, window, home } from "../lib/host.js";
-import { ago, icon, openUrl, invalidate } from "../lib/ctx.js";
+import { ago, icon, openUrl, invalidate, ghHost } from "../lib/ctx.js";
 import { threadOf } from "../lib/github.js";
 import { linearComments, jiraComments } from "../lib/trackers.js";
 import { header, iconButton, markdown, scrollArea, errorBox, pill, segmented } from "../lib/ui.js";
@@ -27,7 +27,9 @@ export default class Detail {
     cx.spawn(async (cx) => {
       try {
         if (p.source === "github") {
-          const repo = { root: p.root || home(), on: p.on ?? null, slug: p.slug };
+          // No checkout given (opened by slug): run gh wherever it's logged in.
+          const where = p.root ? { cwd: p.root, on: p.on ?? null } : await ghHost();
+          const repo = { root: where.cwd, on: where.on, slug: p.slug };
           if (force) invalidate(`thread:${p.slug ?? p.root}:${p.kind}:${p.number}`);
           const d = await threadOf(repo, p.kind, p.number);
           const entries = [

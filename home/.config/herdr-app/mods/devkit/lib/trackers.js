@@ -4,10 +4,31 @@ import { config, secret, cached } from "./ctx.js";
 // Normalized issue: { id, key, title, url, state, stateKind, labels, updatedAt, body, branch }.
 // stateKind: "todo" | "progress" | "done".
 
-async function post(url, headers, body) {
+// A response as JSON, or an error that says what came back instead. A web page
+// where JSON belongs (a JSON parse error about "<") almost always means the
+// URL points at the site, not its API.
+export async function readJson(r, service, url) {
+  const text = await r.text(), page = /^\s*</.test(text);
+  if (!r.ok) {
+    if (r.status === 401) throw new Error(`${service}: 401 Unauthorized. Check the email and API token.`);
+    throw new Error(`${service}: HTTP ${r.status}${page ? " (a web page, not the API)" : `: ${text.slice(0, 160)}`}`);
+  }
+  if (page) throw new Error(`${service} returned a web page instead of JSON (${url}).${service === "Jira" ? " Set Site to just https://yourcompany.atlassian.net, with no path after it." : ""}`);
+  try { return JSON.parse(text); } catch { throw new Error(`${service} sent a response that isn't JSON: ${text.slice(0, 120)}`); }
+}
+
+// Just the scheme and host: a site copied from the browser often carries a path
+// (/jira/software/projects/…), which turns API calls into web pages.
+export function jiraOrigin(site) {
+  const m = /^\s*(https?:\/\/[^/?#\s]+)/i.exec(site ?? "");
+  return m ? m[1].toLowerCase() : (site ?? "").trim().replace(/\/+$/, "");
+}
+
+const jiraAuth = (email, token) => ({ Accept: "application/json", Authorization: `Basic ${btoa(`${email}:${token}`)}` });
+
+async function post(url, headers, body, service = "Linear") {
   const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
-  if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`);
-  return r.json();
+  return readJson(r, service, url);
 }
 
 export async function linearReady() {
@@ -54,14 +75,14 @@ export function jiraIssues(state = "open", ttl = 60000) {
     const j = (await config()).jira ?? {};
     const [email, token] = await Promise.all([secret(j.email), secret(j.token)]);
     if (!j.site || !email || !token) throw new Error("Jira site, email or token not set");
-    const site = j.site.replace(/\/+$/, "");
+    const site = jiraOrigin(j.site);
     const jql = state === "closed" ? "assignee = currentUser() AND statusCategory = Done ORDER BY updated DESC"
       : j.jql ?? "assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC";
     const params = new URLSearchParams({ jql,
       maxResults: String(j.limit ?? 50), fields: "summary,status,priority,labels,updated,description" });
-    const r = await fetch(`${site}/rest/api/3/search/jql?${params}`, { headers: { Accept: "application/json", Authorization: `Basic ${btoa(`${email}:${token}`)}` } });
-    if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`);
-    return ((await r.json()).issues ?? []).map((i) => {
+    const url = `${site}/rest/api/3/search/jql?${params}`;
+    const data = await readJson(await fetch(url, { headers: jiraAuth(email, token) }), "Jira", url);
+    return (data.issues ?? []).map((i) => {
       const cat = i.fields.status?.statusCategory?.key;
       return {
         id: i.key, key: i.key, title: i.fields.summary, url: `${site}/browse/${i.key}`, branch: null,
@@ -80,14 +101,13 @@ export async function testLinear(token) {
 }
 
 export async function testJira(site, email, token) {
-  const r = await fetch(`${site.replace(/\/+$/, "")}/rest/api/3/myself`, { headers: { Accept: "application/json", Authorization: `Basic ${btoa(`${email}:${token}`)}` } });
-  if (!r.ok) throw new Error(r.status === 401 ? "401: wrong email or API token" : `${r.status} ${(await r.text()).slice(0, 160)}`);
-  const me = await r.json();
+  const url = `${jiraOrigin(site)}/rest/api/3/myself`;
+  const me = await readJson(await fetch(url, { headers: jiraAuth(email, token) }), "Jira", url);
   return `${me.displayName}${me.emailAddress ? ` (${me.emailAddress})` : ""}`;
 }
 
 export async function testSlack(token) {
-  const r = await (await fetch("https://slack.com/api/auth.test", { headers: { Authorization: `Bearer ${token}` } })).json();
+  const r = await readJson(await fetch("https://slack.com/api/auth.test", { headers: { Authorization: `Bearer ${token}` } }), "Slack", "auth.test");
   if (!r.ok) throw new Error(r.error);
   if (!token.startsWith("xoxp-")) return `${r.user} @ ${r.team} (not a user token: mentions search needs xoxp-)`;
   return `${r.user} @ ${r.team}`;
@@ -105,8 +125,7 @@ export async function linearComments(uid) {
 export async function jiraComments(key) {
   const j = (await config()).jira ?? {};
   const [email, token] = await Promise.all([secret(j.email), secret(j.token)]);
-  const r = await fetch(`${j.site.replace(/\/+$/, "")}/rest/api/3/issue/${encodeURIComponent(key)}/comment?orderBy=created&maxResults=50`,
-    { headers: { Accept: "application/json", Authorization: `Basic ${btoa(`${email}:${token}`)}` } });
-  if (!r.ok) throw new Error(`${r.status}`);
-  return ((await r.json()).comments ?? []).map((c) => ({ author: c.author?.displayName ?? "someone", at: c.created, body: adfText(c.body).trim() }));
+  const url = `${jiraOrigin(j.site)}/rest/api/3/issue/${encodeURIComponent(key)}/comment?orderBy=created&maxResults=50`;
+  const data = await readJson(await fetch(url, { headers: jiraAuth(email, token) }), "Jira", url);
+  return (data.comments ?? []).map((c) => ({ author: c.author?.displayName ?? "someone", at: c.created, body: adfText(c.body).trim() }));
 }

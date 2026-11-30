@@ -3,15 +3,19 @@
 // merge), issues assigned to you (GitHub, Linear, Jira) and unread GitHub
 // notifications. "New" means updated since you last looked at it.
 import { home, shared, setShared, spaces, panes } from "./host.js";
-import { gh, ghJson, cached, invalidate, repoInfo } from "./ctx.js";
+import { gh, ghJson, cached, invalidate, repoInfo, ghHost } from "./ctx.js";
 import { rollup } from "./ui.js";
 import { linearIssues, linearReady, jiraIssues, jiraReady } from "./trackers.js";
 
 const SEEN = "devkit.inbox.seen";
-const H = () => home();
+// gh runs where it's logged in: this computer, else a connected machine.
+async function ghOn(args) {
+  const h = await ghHost();
+  return ghJson(h.cwd, args, h.on);
+}
 
 async function search(args) {
-  return (await ghJson(H(), ["search", ...args], null)) ?? [];
+  return (await ghOn(["search", ...args])) ?? [];
 }
 
 // A notification's API URL → its page.
@@ -21,12 +25,13 @@ const htmlUrl = (api, slug) => (api ?? `https://api.github.com/repos/${slug}`)
 export function fetchInbox(force = false) {
   if (force) invalidate("inbox:");
   return cached("inbox:all", 60000, async () => {
+    await ghHost();
     const fields = ["--json", "number,title,url,repository,updatedAt,isDraft,author"];
     const [review, mine, issues, notes, linear, jira] = await Promise.all([
       search(["prs", "--review-requested=@me", "--state=open", "--limit", "30", ...fields]).catch(() => []),
       search(["prs", "--author=@me", "--state=open", "--limit", "20", ...fields]).catch(() => []),
       search(["issues", "--assignee=@me", "--state=open", "--limit", "30", "--json", "number,title,url,repository,updatedAt,labels"]).catch(() => []),
-      ghJson(H(), ["api", "notifications?per_page=30"], null).catch(() => []),
+      ghOn(["api", "notifications?per_page=30"]).catch(() => []),
       linearReady().then((ok) => (ok ? linearIssues("open") : [])).catch(() => []),
       jiraReady().then((ok) => (ok ? jiraIssues("open") : [])).catch(() => []),
     ]);
@@ -34,7 +39,7 @@ export function fetchInbox(force = false) {
     const state = new Map();
     for (let i = 0; i < mine.length; i += 5) {
       await Promise.all(mine.slice(i, i + 5).map(async (pr) => {
-        const d = await ghJson(H(), ["pr", "view", String(pr.number), "-R", pr.repository.nameWithOwner, "--json", "statusCheckRollup,reviewDecision,mergeable"], null).catch(() => null);
+        const d = await ghOn(["pr", "view", String(pr.number), "-R", pr.repository.nameWithOwner, "--json", "statusCheckRollup,reviewDecision,mergeable"]).catch(() => null);
         if (d) state.set(pr.url, d);
       }));
     }
@@ -81,7 +86,8 @@ export function markSeen(items) {
 export const attention = (items) => items.filter((i) => i.needs || isNew(i));
 
 export async function markNotificationRead(id) {
-  await gh(H(), ["api", "-X", "PATCH", `notifications/threads/${id}`], null);
+  const h = await ghHost();
+  await gh(h.cwd, ["api", "-X", "PATCH", `notifications/threads/${id}`], h.on);
   invalidate("inbox:");
 }
 

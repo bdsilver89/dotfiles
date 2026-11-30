@@ -4,9 +4,9 @@
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, Input, InputState, TextView } from "gpui-base";
 import { theme, props, closeOverlay, notify, openOverlay } from "../lib/host.js";
-import { config, secret, sh, writeLocalConfig, openTerminal, openUrl, icon, LOCAL_CONFIG, invalidate, tokenProblem } from "../lib/ctx.js";
+import { config, secret, sh, writeLocalConfig, openTerminal, openUrl, icon, LOCAL_CONFIG, invalidate, tokenProblem, ghLogins } from "../lib/ctx.js";
 import { storeKeyring, deleteKeyring } from "../lib/secrets.js";
-import { testLinear, testJira, testSlack } from "../lib/trackers.js";
+import { testLinear, testJira, testSlack, jiraOrigin } from "../lib/trackers.js";
 import { button, scrollArea } from "../lib/ui.js";
 
 export function openSetup() {
@@ -63,10 +63,15 @@ export default class Setup {
         const spec = this.specs[k];
         this.status[k] = v ? { set: true, where: describe(spec) } : { set: false, where: `not set${spec?.env ? ` ($${spec.env} is empty)` : ""}` };
       }
-      // Asks GitHub who this is: works on every gh version (`auth status --active` doesn't).
-      const gh = await sh("gh", ["api", "user", "--jq", ".login"]);
-      this.status.github = gh.ok && gh.out.trim() ? { set: true, where: `logged in as ${gh.out.trim()}` }
-        : { set: false, where: gh.code === -1 ? "gh not found on Herdr's PATH" : /auth login|not logged/i.test(gh.err) ? "not logged in" : `gh failed: ${gh.err.split("\n")[0].slice(0, 80)}` };
+      // Asks GitHub who this is, on this computer and each connected machine
+      // (`gh api user` works on every gh version; `auth status --active` doesn't).
+      invalidate("gh:");
+      const logins = await ghLogins().catch(() => []);
+      const where = (x) => (x.on ? x.on : "this computer");
+      const ok = logins.filter((x) => x.login);
+      this.status.github = { set: ok.length > 0, where: ok.length ? ok.map((x) => `${x.login} on ${where(x)}`).join(", ") : "not logged in anywhere" };
+      this.status.githubLines = logins.map((x) => `${where(x)}: ${x.login ? `logged in as ${x.login}` : x.err ?? "not logged in"}`);
+      this.status.githubLocal = logins.find((x) => x.on === null)?.login ?? null;
       this.loading = false;
       cx.notify();
     });
@@ -126,7 +131,8 @@ export default class Setup {
           input.set_value("");
         }
         const words = (s) => s.trim().split(/\s+/).filter(Boolean);
-        patch.jira.site = this.f.jiraSite.value().trim().replace(/\/+$/, "") || null;
+        patch.jira.site = jiraOrigin(this.f.jiraSite.value()) || null;
+        this.f.jiraSite.set_value(patch.jira.site ?? "");
         patch.jira.email = this.f.jiraEmail.value().trim() || null;
         patch.slack.channels = this.f.slackChannels.value().split(/[,\s]+/).map((c) => c.replace(/^#/, "")).filter(Boolean);
         patch.agent = words(this.f.agent.value()).length ? words(this.f.agent.value()) : null;
@@ -186,8 +192,9 @@ export default class Setup {
             .child(div().size(7).rounded(4).bg(gh?.set ? t.done : t.dim))
             .child(div().text_size(11.5).text_color(t.dim).child(this.loading ? "checking…" : gh?.where ?? ""))
             .child(div().flex_1())
-            .child(button("gh-login", gh?.set ? "Switch account" : "Log in", () => { closeOverlay(props().overlay); openTerminal(["gh", "auth", "login"]); }, { glyph: "terminal" })))
-          .child(div().text_size(11.5).text_color(t.muted).child("PRs, issues and CI use the gh CLI's own login.")),
+            .child(button("gh-login", this.status.githubLocal ? "Switch account here" : "Log in here", () => { closeOverlay(props().overlay); openTerminal(["gh", "auth", "login"]); }, { glyph: "terminal" })))
+          .child(div().text_size(11.5).text_color(t.muted).child("Panels for a repo run gh on that repo's machine. The inbox and PRs opened by name use this computer when gh is logged in here, else the first machine where it is."))
+          .children((this.status.githubLines ?? []).map((l) => div().text_size(11.5).text_color(t.dim).child(`• ${l}`))),
         this.section("linear", "Linear", "A personal API key (Settings → Account → Security & access).", [this.row("API key", this.f.linearToken)]),
         this.section("jira", "Jira Cloud", "Your site, account email and an Atlassian API token. Shows issues assigned to you.",
           [this.row("Site", this.f.jiraSite), this.row("Email", this.f.jiraEmail), this.row("API token", this.f.jiraToken)]),
