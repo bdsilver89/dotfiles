@@ -16,4 +16,5 @@ export async function runPending() {
   setShared(KEY, null);
   if (!a || Date.now() - a.at > 10 * 60000) return;
   if (a.type === "remove-worktrees") for (const b of a.branches) await removeWorktree(a.repo, b);
+  setShared("devkit.work.request", { refresh: true, at: Date.now() });
 }

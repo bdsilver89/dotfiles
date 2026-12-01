@@ -10,7 +10,7 @@ import { fetchInbox, attention } from "./inbox.js";
 import { linearIssues, linearReady, jiraIssues, jiraReady, jira, adfText, jiraCreds } from "./trackers.js";
 import { jiraBoards, jiraSprints, jiraBoard, jiraColumns, linearTeams, linearBoard } from "./boards.js";
 import { rollup } from "./ui.js";
-import { slug } from "./work.js";
+import { slug, worktreeBranches } from "./work.js";
 import { linkKey } from "./links.js";
 import { shared } from "./host.js";
 
@@ -127,7 +127,9 @@ export async function loadView(source, view, { force = false, jiraBoardId, linea
     case "prs": {
       const repo = await needRepo();
       const [filter, state] = { mine: ["mine", "open"], review: ["review", "open"], open: ["all", "open"], merged: ["all", "merged"], closed: ["all", "closed"] }[view.id];
-      const items = (await listPrs(repo, filter, state)).map((pr) => ghPr(pr, repo));
+      const [prs, trees] = await Promise.all([listPrs(repo, filter, state), worktreeBranches(repo).catch(() => new Map())]);
+      // A PR whose branch still has a worktree (not the main checkout) can be cleaned up once it's merged or closed.
+      const items = prs.map((pr) => ({ ...ghPr(pr, repo), hasTree: trees.has(pr.headRefName) && trees.get(pr.headRefName) !== repo.main }));
       return { items, repo, note: repoNote(repo), columns: ["Draft", "Needs review", "Changes requested", "Approved", "Merged", "Closed"] };
     }
     case "github": {

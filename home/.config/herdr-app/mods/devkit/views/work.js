@@ -16,6 +16,7 @@ import { openDetail } from "../lib/open.js";
 import { iconButton, button, pill, empty, errorBox, scrollArea, checkColor, newInput, str } from "../lib/ui.js";
 import Detail from "./detail.js";
 import { openStart } from "./start.js";
+import { confirmThen } from "../lib/confirm.js";
 import { openNewIssue } from "./newissue.js";
 import { comment, assignToMe, priorities, setPriority } from "../lib/issueops.js";
 import { openSetup } from "./setup.js";
@@ -127,6 +128,18 @@ export default class Work {
     else if (item.source === "linear" && this.result?.team) this.moves = linearMoves(this.result.team).filter((m) => m.name !== item.status);
     else this.moves = [];
     cx.notify();
+  }
+
+  // Worktrees of merged or closed PRs: close their spaces, remove the checkouts
+  // (never with uncommitted changes) and delete branches git sees as merged.
+  stale() { return (this.result?.items ?? []).filter((i) => i.kind === "pr" && i.done && i.hasTree); }
+
+  cleanup(items) {
+    const repo = this.result?.repo;
+    if (!repo || !items.length) return;
+    confirmThen(items.length === 1 ? "Remove this worktree?" : `Remove ${items.length} worktrees?`,
+      `${items.map((i) => `${i.key} ${i.branch}`).join(", ")}. Closes their spaces (ending any agents there), removes the checkouts, and deletes branches git sees as merged. Checkouts with uncommitted changes are skipped.`,
+      { type: "remove-worktrees", repo, branches: items.map((i) => i.branch) });
   }
 
   // One change at the source, then the item and its drawer reload.
@@ -297,6 +310,7 @@ export default class Work {
         .when(item.kind !== "other" && item.mine !== true, (e) => e.child(button("wd-assign", this.acting?.startsWith("Assigned") ? "Assigning…" : "Assign me",
           (_e, cx) => this.act(`Assigned ${item.key} to you`, () => assignToMe(item), cx), { glyph: "agent" })))
         .when(movable, (e) => e.child(button("wd-prio", "Priority", (_e, cx) => this.loadPriorities(item, cx), { glyph: "columns" })))
+        .when(item.kind === "pr" && item.done && item.hasTree, (e) => e.child(button("wd-rm", "Remove worktree", () => this.cleanup([item]), { glyph: "close" })))
         .when(item.kind === "issue" && !item.done, (e) => e.child(button("wd-done", this.closing ? "Closing…" : "Close issue", (_e, cx) => this.closeIssue(item, cx), { glyph: "check", disabled: Boolean(this.closing) })))
         .child(button("wd-web", "Open  o", () => openUrl(item.url), { glyph: "external" }))
         .child(button("wd-pane", "Pane  d", () => this.detailPane(item), { glyph: "split" }))
@@ -357,6 +371,7 @@ export default class Work {
         .on_click(() => openOverlay({ mod: "devkit", kind: "popup", width: 380, height: 420, props: { view: "boardpicker", source: this.source } }))
         .child(str(this.result?.board?.name ?? this.result?.team?.name ?? (this.source === "jira" ? "Board" : "Team"))).child(svg(icon("chevron-down")).size(10).text_color(t.dim))))
       .when(Boolean(this.result?.note), (e) => e.child(div().text_size(11).text_color(t.dim).truncate().child(str(this.result.note))))
+      .when(this.stale().length > 0, (e) => e.child(button("wk-cleanup", `Clean up ${this.stale().length} worktree${this.stale().length === 1 ? "" : "s"}`, () => this.cleanup(this.stale()), { glyph: "close" })))
       .child(div().flex_1())
       .child(div().text_size(11).text_color(t.dim).child(count === total ? `${total}` : `${count} of ${total}`))
       .child(h_flex().w(240).h(28).px(8).gap(6).items_center().rounded(7).border_1().border_color(this.typing ? t.accent : t.border).bg(t.background).cursor_text()
