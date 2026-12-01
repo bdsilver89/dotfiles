@@ -4,17 +4,19 @@
 //   j/k ↓/↑ move   h/l ←/→ board column   Enter open   Esc close   / filter
 //   1-9 view   [ ] source   b list/board   w has workspace   s start
 //   g go to agent   o open in browser   m move   d details pane   r refresh
-import { div, svg } from "gpui-kit";
+import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Input } from "gpui-base";
 import { theme, shared, setShared, window, nextCommand, checking, notify, openOverlay } from "../lib/host.js";
 import { openUrl, ago, icon, locationKey, configVersion } from "../lib/ctx.js";
-import { SOURCES, viewsFor, sourceReady, loadView, columnsOf } from "../lib/workitems.js";
+import { SOURCES, viewsFor, sourceReady, loadView, columnsOf, agentItems } from "../lib/workitems.js";
 import { workOn, goTo, workBadge } from "../lib/links.js";
 import { jiraMoves, jiraMove, linearMoves, linearMove, jiraClose, linearClose } from "../lib/boards.js";
 import { gh, ghHost } from "../lib/ctx.js";
 import { openDetail } from "../lib/open.js";
 import { iconButton, button, pill, empty, errorBox, scrollArea, checkColor, newInput, str } from "../lib/ui.js";
 import Detail from "./detail.js";
+import AgentPanel from "./agentpanel.js";
+import { readyPr } from "../lib/ship.js";
 import { openStart } from "./start.js";
 import { confirmThen } from "../lib/confirm.js";
 import { openNewIssue } from "./newissue.js";
@@ -118,6 +120,7 @@ export default class Work {
       ? { source: item.source, kind: "issue", key: item.key, uid: item.uid, title: item.title, url: item.url, body: item.body }
       : { source: "github", kind: item.kind === "pr" ? "pr" : "issue", slug: item.slug, number: item.number, title: item.title, url: item.url, body: item.body };
     if (item.kind === "other") { this.drawer = null; this.drawerFor = item.id; return; }
+    if (item.kind === "agent") { this.drawer = new AgentPanel(item); this.drawer.init(cx); this.drawerFor = item.id; return; }
     this.drawer = new Detail(); this.drawer.init(p, cx); this.drawerFor = item.id;
   }
 
@@ -128,6 +131,22 @@ export default class Work {
     else if (item.source === "linear" && this.result?.team) this.moves = linearMoves(this.result.team).filter((m) => m.name !== item.status);
     else this.moves = [];
     cx.notify();
+  }
+
+  // Merge, auto-merge and close confirm first; gh runs where it's logged in.
+  prAction(item, what, cx) {
+    cx.spawn(async (cx) => {
+      try {
+        const where = await ghHost();
+        if (what === "ready") { await readyPr(where, item.slug, item.number); notify({ title: `${item.key} is ready for review`, level: "success", timeout: 3000 }); this.load(cx, true); return; }
+        if (what === "close") return confirmThen(`Close ${item.key}?`, `${item.title}. It can be reopened on GitHub.`, { type: "close-pr", where, slug: item.slug, number: item.number });
+        const auto = what === "auto";
+        confirmThen(auto ? `Turn on auto-merge for ${item.key}?` : `Merge ${item.key}?`,
+          `${item.title}. ${auto ? "GitHub merges it once required checks and reviews pass." : "Merges now with a method this repository allows."}${item.checks === "fail" ? " Checks are failing." : ""}`,
+          { type: "merge-pr", where, slug: item.slug, number: item.number, auto });
+      } catch (e) { notify({ title: "PR action failed", body: String(e?.message ?? e).slice(0, 300), level: "error" }); }
+      cx.notify();
+    });
   }
 
   // Worktrees of merged or closed PRs: close their spaces, remove the checkouts
@@ -198,8 +217,8 @@ export default class Work {
 
   // Keyboard. Plain letters only: chords with ⌘/Ctrl/Alt belong to Herdr.
   key(e, cx) {
-    if (this.typing || this.typingComment) {
-      if (e.key === "escape") { this.filter.blur(); this.commentInput.blur(); this.handle.focus(); cx.stop_propagation(); cx.notify(); }
+    if (this.typing || this.typingComment || this.drawer?.typing) {
+      if (e.key === "escape") { this.filter.blur(); this.commentInput.blur(); this.drawer?.input?.blur(); this.handle.focus(); cx.stop_propagation(); cx.notify(); }
       return;
     }
     if (e.modifiers?.platform || e.modifiers?.control || e.modifiers?.alt) return;
@@ -242,6 +261,12 @@ export default class Work {
   }
 
   glyph(i, t) {
+    if (i.kind === "agent") {
+      const color = { blocked: t.blocked, done: t.done, working: t.working }[i.status] ?? t.idle;
+      return h_flex().flex_none().gap(4).items_center()
+        .child(i.status === "working" ? svg(icon("spinner")).size(10).text_color(color).spin(900) : div().size(7).rounded(4).bg(color))
+        .child(i.program?.icon ? (i.program.tint ? svg(i.program.icon).size(13) : image(i.program.icon).size(13)) : svg(icon("agent")).size(13).text_color(t.muted));
+    }
     if (i.kind === "pr") return svg(icon(i.group === "Merged" ? "pr-merged" : i.group === "Closed" ? "pr-closed" : i.draft ? "pr-draft" : "pr")).size(13).flex_none()
       .text_color(i.group === "Merged" ? t.ansi5 : i.group === "Closed" ? t.blocked : i.draft ? t.dim : t.done);
     if (i.kind === "other") return svg(icon("chat")).size(13).flex_none().text_color(t.muted);
@@ -249,7 +274,7 @@ export default class Work {
   }
 
   row(i, t) {
-    const on = this.selected === i.id, work = workOn({ key: i.link, branch: i.branch });
+    const on = this.selected === i.id, work = i.kind === "agent" ? null : workOn({ key: i.link, branch: i.branch });
     return h_flex().id(`wk-${i.id}`).flex_none().h(34).mx(6).px(10).gap(8).items_center().rounded(6).cursor_pointer()
       .bg(on ? t.selected : t.background).border_1().border_color(on ? t.accent + "88" : t.background).hover((s) => s.bg(on ? t.selected : t.hover))
       .on_click((e, cx) => { this.handle.focus(); this.select(i, cx, true); })
@@ -265,7 +290,7 @@ export default class Work {
   }
 
   card(i, t) {
-    const on = this.selected === i.id, work = workOn({ key: i.link, branch: i.branch });
+    const on = this.selected === i.id, work = i.kind === "agent" ? null : workOn({ key: i.link, branch: i.branch });
     return v_flex().id(`wc-${i.id}`).flex_none().mx(6).mb(6).p(9).gap(5).rounded(8).cursor_pointer()
       .bg(t.background).border_1().border_color(on ? t.accent : t.border).hover((s) => s.border_color(t.accent))
       .on_click((e, cx) => { this.handle.focus(); this.select(i, cx, true); })
@@ -298,12 +323,23 @@ export default class Work {
   }
 
   drawerView(item, t) {
+    if (item.kind === "agent") {
+      if (this.drawer) this.drawer.item = item; // live status, title and branch
+      return v_flex().w(520).flex_none().h_full().border_l(1).border_color(t.border).bg(t.background).relative()
+        .child(this.drawer ? div().flex_1().min_h(0).flex().flex_col().child(this.drawer.render(null)) : div())
+        .child(div().absolute().top(6).right(6).child(iconButton("wd-close-agent", "close", "Close (Esc)", (_e, cx) => { this.closeDrawer(); cx.notify(); })));
+    }
     const work = workOn({ key: item.link, branch: item.branch }), movable = item.source === "jira" || item.source === "linear";
     return v_flex().w(480).flex_none().h_full().border_l(1).border_color(t.border).bg(t.background)
       .child(h_flex().flex_none().px(12).py(8).gap(5).flex_wrap().items_center().border_b(1).border_color(t.border).bg(t.chrome)
         .when(Boolean(work), (e) => e.child(button("wd-go", work?.agent ? "Go to agent  g" : "Go to space  g", () => goTo(work), { glyph: "agent", primary: true })))
         .when(!item.done && item.kind !== "other", (e) => e.child(button("wd-start", work ? "New agent  s" : "Start  s", () => openStart(item), { glyph: "agent", primary: !work })))
         .when(item.kind === "pr" && !item.done, (e) => e
+          .when(item.draft, (e) => e.child(button("wd-ready", "Ready for review", (_e, cx) => this.prAction(item, "ready", cx), { glyph: "check" })))
+          .when(!item.draft, (e) => e
+            .child(button("wd-merge", "Merge", (_e, cx) => this.prAction(item, "merge", cx), { glyph: "pr-merged", primary: item.checks === "pass" }))
+            .child(button("wd-auto", "Auto-merge", (_e, cx) => this.prAction(item, "auto", cx), { glyph: "pr-merged" })))
+          .child(button("wd-closepr", "Close PR", (_e, cx) => this.prAction(item, "close", cx), { glyph: "pr-closed" }))
           .child(button("wd-comments", "Address comments", () => openStart(item, "comments"), { glyph: "chat" }))
           .when(item.checks === "fail", (e) => e.child(button("wd-ci", "Fix CI", () => openStart(item, "ci"), { glyph: "ci" }))))
         .when(movable, (e) => e.child(button("wd-move", "Move  m", (_e, cx) => this.loadMoves(item, cx), { glyph: "columns" })))
@@ -406,6 +442,7 @@ export default class Work {
     this.followRequest(cx);
     this.followPicker(cx);
     if (configVersion() !== this.cfgv) { const first = this.cfgv === undefined; this.cfgv = configVersion(); if (!first) cx.spawn(async (cx) => this.switchSource(this.source, cx)); }
+    if (this.source === "agents" && this.view()) this.result = agentItems(this.view().id);
     const t = theme(), items = this.items(), total = this.result?.items.length ?? 0, item = this.selectedItem();
     const notReady = this.ready === false;
     return v_flex().id("work").size_full().min_h(0).bg(t.canvas).text_color(t.foreground).track_focus(this.handle)

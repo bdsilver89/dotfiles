@@ -16,6 +16,14 @@ closed, plus your own queries (`jira.views: [{ name, jql }]`,
 `github.views: [{ name, query }]` in config). Repo views follow the space's
 terminals and name the repository they read.
 
+**Agents** lists every agent on every machine, grouped Needs you / Done /
+Working / Idle. Its drawer shows where the agent is, the issue it's for and
+the tail of its terminal; message it (or use a quick prompt, `prompts` in
+config); Go to, Peek or Stop it; and land its work: Review changes, have the
+agent open the PR or open it from the commits, Merge / Auto-merge / Ready for
+review, then Clean up the worktree once merged. PRs get the same merge
+actions plus Close PR, and merged or closed PRs with a worktree offer cleanup.
+
 **List** groups items by status; **Board** shows columns (a Jira board's own
 columns for the sprint view; pick the board from its button, with search).
 **Has workspace** keeps only items an agent or space is already on; **Only

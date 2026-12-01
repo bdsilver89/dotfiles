@@ -23,6 +23,12 @@
       "words": "needs you review requested notifications"
     },
     {
+      "title": "Developer: work \u00b7 agents",
+      "command": "devkit.work-agents",
+      "group": "Developer",
+      "words": "agents status running needs you ship merge"
+    },
+    {
       "title": "Developer: work \u00b7 pull requests",
       "command": "devkit.work-prs",
       "group": "Developer",

@@ -13,7 +13,7 @@ import { runPending } from "../lib/confirm.js";
 import { openWork } from "../lib/open.js";
 
 // devkit.<command> → what the Work tab opens on. The old panel names still work.
-const WORK = { work: {}, "work-inbox": { source: "inbox" }, inbox: { source: "inbox" }, "work-prs": { source: "prs" }, prs: { source: "prs" },
+const WORK = { work: {}, "work-inbox": { source: "inbox" }, "work-agents": { source: "agents" }, agents: { source: "agents" }, inbox: { source: "inbox" }, "work-prs": { source: "prs" }, prs: { source: "prs" },
   issues: { source: "github" }, "work-jira": { source: "jira", mode: "board" }, "work-linear": { source: "linear", mode: "board" }, board: { mode: "board" } };
 
 export default class Status {

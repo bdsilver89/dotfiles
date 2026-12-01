@@ -34,14 +34,16 @@ const SSH_FAILED = /publickey|host key verification|could not read from remote|s
 const VIA_GH = ["-c", "url.https://github.com/.insteadOf=git@github.com:", "-c", "url.https://github.com/.insteadOf=ssh://git@github.com/",
   "-c", "credential.https://github.com.helper=", "-c", "credential.https://github.com.helper=!gh auth git-credential"];
 
-export async function fetchOrigin(repo, refspecs = []) {
-  const args = ["fetch", "--quiet", "origin", ...refspecs];
-  const first = await git(repo.main, args, repo.on, { timeout: 120000 });
+// Any git command that talks to origin (fetch, push), with that fallback.
+export async function remoteGit(cwd, on, args) {
+  const first = await git(cwd, args, on, { timeout: 120000 });
   if (first.ok || !SSH_FAILED.test(first.err)) return first;
-  const viaGh = await git(repo.main, [...VIA_GH, ...args], repo.on, { timeout: 120000 });
+  const viaGh = await git(cwd, [...VIA_GH, ...args], on, { timeout: 120000 });
   return viaGh.ok ? { ...viaGh, viaHttps: true }
     : { ...viaGh, err: `SSH failed (${first.err.split("\n")[0]}) and HTTPS through gh failed too: ${viaGh.err}` };
 }
+
+export const fetchOrigin = (repo, refspecs = []) => remoteGit(repo.main, repo.on, ["fetch", "--quiet", "origin", ...refspecs]);
 
 // branch → checkout path for every worktree of the repo (the main one included).
 export function worktreeBranches(repo, ttl = 10000) {

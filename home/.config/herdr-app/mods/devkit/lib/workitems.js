@@ -12,10 +12,11 @@ import { jiraBoards, jiraSprints, jiraBoard, jiraColumns, linearTeams, linearBoa
 import { rollup } from "./ui.js";
 import { slug, worktreeBranches } from "./work.js";
 import { linkKey } from "./links.js";
-import { shared } from "./host.js";
+import { shared, agents, panes, spaces } from "./host.js";
 
 export const SOURCES = [
   { id: "inbox", label: "Inbox" },
+  { id: "agents", label: "Agents" },
   { id: "prs", label: "Pull requests" },
   { id: "github", label: "GitHub issues" },
   { id: "linear", label: "Linear" },
@@ -27,6 +28,7 @@ export async function viewsFor(source) {
   const cfg = await config();
   switch (source) {
     case "inbox": return [{ id: "needs", label: "Needs you" }, { id: "all", label: "Everything" }];
+    case "agents": return [{ id: "all", label: "All" }, { id: "needs", label: "Needs you" }, { id: "working", label: "Working" }];
     case "prs": return [{ id: "mine", label: "Mine" }, { id: "review", label: "Review requested" }, { id: "open", label: "All open" }, { id: "merged", label: "Merged" }, { id: "closed", label: "Closed" }];
     case "github": return [{ id: "open", label: "Open" }, { id: "mine", label: "Assigned to me" }, { id: "everywhere", label: "Mine, all repos" }, { id: "closed", label: "Closed" },
       ...(cfg.github?.views ?? []).map((v, i) => ({ id: `q${i}`, label: v.name, query: v.query }))];
@@ -104,6 +106,29 @@ async function jiraSearch(jql) {
   });
 }
 
+// Every agent Herdr knows, on every machine: live, so this is cheap enough to
+// rebuild on each render. Grouped by what it needs from you.
+const AGENT_GROUP = { blocked: "Needs you", done: "Done", working: "Working", idle: "Idle" };
+const cleanTitle = (s) => String(s ?? "").replace(/^[^\p{L}\p{N}\p{Ps}\p{Pi}]+/u, "").trim();
+
+export function agentItems(viewId = "all") {
+  const allPanes = panes(), allSpaces = spaces(), links = Object.values(shared("devkit.links") ?? {});
+  const items = agents().map((a) => {
+    const pane = allPanes.find((p) => p.pane === a.pane), space = allSpaces.find((s) => s.id === a.space);
+    const on = space?.machine ?? null, branch = pane?.branch ?? null;
+    const issue = branch ? links.find((l) => l.branch === branch && l.key && (l.on ?? null) === on) ?? null : null;
+    return {
+      id: a.address, source: "agents", kind: "agent", address: a.address, status: a.status, group: AGENT_GROUP[a.status] ?? "Idle",
+      key: a.program?.name ?? a.app ?? "agent", program: a.program, title: cleanTitle(a.title) || a.tab_name || a.space_name,
+      spaceName: a.space_name, tabName: a.tab_name, space: a.space, tab: a.tab, pane: a.pane, cwd: pane?.cwd ?? null, on, branch,
+      issue, assignee: a.space_name, seq: a.seq, labels: [], link: null, done: false, updatedAt: null,
+    };
+  }).sort((x, y) => (y.seq ?? 0) - (x.seq ?? 0));
+  const shown = viewId === "needs" ? items.filter((i) => i.status === "blocked" || i.status === "done")
+    : viewId === "working" ? items.filter((i) => i.status === "working") : items;
+  return { items: shown, columns: ["Needs you", "Done", "Working", "Idle"], note: `${items.length} agent${items.length === 1 ? "" : "s"}` };
+}
+
 // { items, columns?: [names in order], board?, boards?, note? } for a source's view.
 export async function loadView(source, view, { force = false, jiraBoardId, linearTeamId } = {}) {
   if (force) { invalidate("inbox:"); invalidate("prs:"); invalidate("issues:"); invalidate("linear:"); invalidate("jira:"); invalidate("board:"); invalidate("work:"); }
@@ -114,6 +139,7 @@ export async function loadView(source, view, { force = false, jiraBoardId, linea
     return repo;
   };
   switch (source) {
+    case "agents": return agentItems(view.id);
     case "inbox": {
       const all = await fetchInbox();
       const items = (view.id === "needs" ? attention(all) : all).map((i) => ({
