@@ -4,6 +4,7 @@ import { div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { theme, agents, nextCommand, checking, window, run, shared, setShared, notify } from "../lib/host.js";
 import { fetchInbox, attention, markSeen } from "../lib/inbox.js";
+import { runAuto } from "../lib/auto.js";
 import { location, locationKey, repoInfo, icon, openUrl } from "../lib/ctx.js";
 import { currentPr, aheadBehind } from "../lib/github.js";
 import { PANELS, showPanel, togglePanel } from "../lib/panels.js";
@@ -34,6 +35,8 @@ export default class Status {
     });
     cx.timer.every(30000, (cx) => { if (window()?.visible !== false) this.refresh(cx, true); });
     this.pollInbox(cx);
+    // Opt-in automatic feedback to agents (off unless turned on in Work › Agents).
+    cx.timer.every(90000, (cx) => cx.spawn(async () => { await runAuto().catch(() => {}); }));
     cx.timer.every(120000, (cx) => { if (window()?.visible !== false) this.pollInbox(cx); });
   }
 

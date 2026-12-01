@@ -17,6 +17,7 @@ import { iconButton, button, pill, empty, errorBox, scrollArea, checkColor, newI
 import Detail from "./detail.js";
 import AgentPanel from "./agentpanel.js";
 import { readyPr } from "../lib/ship.js";
+import { autoSettings, setAuto } from "../lib/auto.js";
 import { openStart } from "./start.js";
 import { confirmThen } from "../lib/confirm.js";
 import { openNewIssue } from "./newissue.js";
@@ -55,10 +56,12 @@ export default class Work {
 
   switchSource(source, cx) {
     this.source = source; this.result = null; this.error = null; this.selected = null; this.closeDrawer(); this.save();
+    // A slower, earlier switch must not overwrite a newer one: apply results only
+    // if this is still the shown source.
     cx.spawn(async (cx) => {
-      this.ready = await sourceReady(source);
-      this.viewList = await viewsFor(source);
+      const [ready, views] = await Promise.all([sourceReady(source), viewsFor(source)]);
       if (this.source !== source) return;
+      this.ready = ready; this.viewList = views;
       if (!this.viewList.some((v) => v.id === this.views[source])) this.views[source] = this.viewList[0]?.id;
       this.load(cx);
       cx.notify();
@@ -407,6 +410,15 @@ export default class Work {
         .on_click(() => openOverlay({ mod: "devkit", kind: "popup", width: 380, height: 420, props: { view: "boardpicker", source: this.source } }))
         .child(str(this.result?.board?.name ?? this.result?.team?.name ?? (this.source === "jira" ? "Board" : "Team"))).child(svg(icon("chevron-down")).size(10).text_color(t.dim))))
       .when(Boolean(this.result?.note), (e) => e.child(div().text_size(11).text_color(t.dim).truncate().child(str(this.result.note))))
+      .when(this.source === "agents", (e) => {
+        const auto = autoSettings();
+        const sw = (id, on, label, tip, patch) => div().id(id).h(24).px(9).flex().items_center().rounded(12).cursor_pointer().text_size(11.5).border_1()
+          .border_color(on ? t.accent : t.border).bg(on ? t.accent + "22" : t.background).text_color(on ? t.foreground : t.muted).tooltip(tip)
+          .on_click((_e, cx) => { setAuto(patch); cx.notify(); }).child(label);
+        return e.child(div().w(1).h(16).bg(t.border))
+          .child(sw("wk-auto-ci", auto.ci, auto.ci ? "Auto: CI failures → agent ✓" : "Auto: CI failures → agent", "Tell the agent on a branch when its PR's checks fail (sent once, when it isn't busy)", { ci: !auto.ci }))
+          .child(sw("wk-auto-rv", auto.reviews, auto.reviews ? "Auto: reviews → agent ✓" : "Auto: reviews → agent", "Tell the agent on a branch about new review feedback on its PR", { reviews: !auto.reviews }));
+      })
       .when(this.stale().length > 0, (e) => e.child(button("wk-cleanup", `Clean up ${this.stale().length} worktree${this.stale().length === 1 ? "" : "s"}`, () => this.cleanup(this.stale()), { glyph: "close" })))
       .child(div().flex_1())
       .child(div().text_size(11).text_color(t.dim).child(count === total ? `${total}` : `${count} of ${total}`))

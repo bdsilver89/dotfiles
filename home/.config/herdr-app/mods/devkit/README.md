@@ -21,7 +21,10 @@ Working / Idle. Its drawer shows where the agent is, the issue it's for and
 the tail of its terminal; message it (or use a quick prompt, `prompts` in
 config); Go to, Peek or Stop it; and land its work: Review changes, have the
 agent open the PR or open it from the commits, Merge / Auto-merge / Ready for
-review, then Clean up the worktree once merged. PRs get the same merge
+review, then Clean up the worktree once merged. Two opt-in switches in the
+Agents view send feedback by themselves: **CI failures → agent** (when a PR's
+checks fail) and **reviews → agent** (new review feedback), to the agent on
+that PR's branch, once per event and only when it isn't busy. PRs get the same merge
 actions plus Close PR, and merged or closed PRs with a worktree offer cleanup.
 
 **List** groups items by status; **Board** shows columns (a Jira board's own
