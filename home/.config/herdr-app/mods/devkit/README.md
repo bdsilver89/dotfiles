@@ -49,11 +49,24 @@ filter, `a` only mine, `1`-`9` views, `[` `]` source, `b` list/board, `w` has wo
 
 ## Side panel
 
-For the branch you're on: **Changes** (working / staged / vs base, stage,
-split diffs, commit; click a diff line to leave a note, then **Send to agent**
-delivers all notes, with file:line and code, to the agent on that branch), **Files** (gitignore-aware tree, previews, Markdown),
+For the branch you're on: **Changes**, **Files** (gitignore-aware tree, previews, Markdown),
 **CI** (this branch's runs, logs, rerun, fix with agent) and **Slack**. The
 status bar names the branch, the issue it was started for, its PR and checks.
+
+**Changes** shows Working, Staged, Branch (against its merge base) or
+Commits (the branch's commits, one at a time), unified or side by side:
+
+- Changed words within a line are marked.
+- **Show whole files** and **Hide whitespace** in the header (also in a diff pane).
+- The tick beside a file marks it viewed and opens the next one; a tick
+  clears when that file's changes change.
+- **Mark reviewed** (Branch) records the checkout as it is, uncommitted
+  changes included; **Since review** then shows only what changed after.
+  Handy for following an agent's progress.
+- Click a hunk's `@@` header to stage it alone (Working) or unstage it (Staged).
+- Stage or unstage whole files with their checkbox, and commit below.
+- Click a changed line to leave a note; **Send to agent** delivers them all,
+  with file:line and code, to the agent on that branch.
 
 ## Documents
 

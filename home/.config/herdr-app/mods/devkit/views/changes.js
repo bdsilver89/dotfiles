@@ -1,16 +1,54 @@
-// Changes: working tree, staged, or the whole branch against its base, with
-// per-file staging, unified or side-by-side diffs, and a commit box.
+// Changes: working tree, staged, the whole branch against its base (or since
+// you last marked it reviewed), or one commit at a time. Per-file and per-hunk
+// staging, changed words marked, files ticked as viewed, unified or
+// side-by-side diffs, and a commit box.
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, Input } from "gpui-base";
-import { theme, readTextFile, watchFolder, window, run, notify } from "../lib/host.js";
-import { location, locationKey, git, repoInfo, icon, cached, invalidate } from "../lib/ctx.js";
+import { theme, readTextFile, writeTextFile, watchFolder, window, run, notify, shared, setShared, appHome } from "../lib/host.js";
+import { location, locationKey, git, sh, repoInfo, icon, cached, invalidate, ago } from "../lib/ctx.js";
 import { header, iconButton, segmented, button, empty, errorBox, newInput, scrollArea, str } from "../lib/ui.js";
-import { parse, pairs, diffView, lineOf } from "../lib/diff.js";
+import { parse, pairs, diffView, lineOf, hunkPatch } from "../lib/diff.js";
 import { notesFor, addNote, removeNote, clearNotes, sendNotes } from "../lib/notes.js";
 import { editFile } from "./files.js";
 import { isMarkdown } from "../lib/markdown.js";
 
-const MODES = [{ id: "working", label: "Working" }, { id: "staged", label: "Staged" }, { id: "branch", label: "Branch" }];
+const MODES = [{ id: "working", label: "Working" }, { id: "staged", label: "Staged" }, { id: "branch", label: "Branch" }, { id: "commits", label: "Commits" }];
+
+// "Mark reviewed" snapshots the checkout (commits and uncommitted changes, via
+// `git stash create`, which changes nothing) so Branch can show only what
+// changed since. Per machine, repo and branch.
+const REVIEWED = "devkit.reviewed";
+const reviewKey = (repo) => JSON.stringify([repo.on ?? null, repo.main, repo.branch]);
+export const reviewedAt = (repo) => (repo ? shared(REVIEWED)?.[reviewKey(repo)] ?? null : null);
+
+export async function markReviewed(repo) {
+  const snap = await git(repo.root, ["stash", "create"], repo.on);
+  const sha = snap.ok && snap.out ? snap.out : (await git(repo.root, ["rev-parse", "HEAD"], repo.on)).out;
+  if (!sha) throw new Error("Couldn't record this state");
+  const all = { ...(shared(REVIEWED) ?? {}) };
+  all[reviewKey(repo)] = { sha, at: Date.now() };
+  const keys = Object.keys(all).sort((a, b) => all[b].at - all[a].at);
+  for (const k of keys.slice(100)) delete all[k];
+  setShared(REVIEWED, all);
+}
+
+// Files ticked as viewed, per diff (repo, mode, base or commit). A tick holds
+// while the file's changed lines stay the same.
+const VIEWED = "devkit.viewed";
+export const changedHash = (rows) => {
+  let h = 0;
+  for (const r of rows) if (r.kind === "+" || r.kind === "-") { const s = r.kind + r.text; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; }
+  return h;
+};
+
+// Applies one hunk's patch to the index (reversed: takes it out).
+export async function applyHunk(repo, patch, reverse) {
+  const args = ["apply", "--cached", "--recount", ...(reverse ? ["-R"] : [])];
+  if (repo.on) return sh("sh", ["-c", 'p="$1"; shift; printf %s "$p" | git apply "$@" -', "sh", patch, ...args.slice(1)], { cwd: repo.root, on: repo.on });
+  const file = `${appHome()}/.devkit-hunk.diff`;
+  await writeTextFile(file, patch, await readTextFile(file).catch(() => null));
+  return sh("git", [...args, file], { cwd: repo.root });
+}
 
 export async function mergeBase(repo) {
   return cached(`base:${repo.root}:${repo.branch}`, 60000, async () => {
@@ -20,7 +58,7 @@ export async function mergeBase(repo) {
 }
 
 // The diff of one file as parse() rows.
-export async function loadDiff({ root, on, path, mode, base, fresh }) {
+export async function loadDiff({ root, on, path, mode, base, fresh, commit, whole, ignoreWs }) {
   if (fresh) {
     const text = await readTextFile(`${root}/${path}`, { on }).catch(() => null);
     if (text === null) return parse(["Cannot read this file"]);
@@ -28,11 +66,13 @@ export async function loadDiff({ root, on, path, mode, base, fresh }) {
     const lines = text.replace(/\n$/, "").split("\n").slice(0, 5000);
     return parse([`@@ -0,0 +1,${lines.length} @@ new file`, ...lines.map((l) => "+" + l)]);
   }
-  const args = mode === "staged" ? ["diff", "--cached"] : mode === "branch" ? ["diff", base] : ["diff", "HEAD"];
-  const r = await git(root, [...args, "--no-ext-diff", "--no-color", "--no-renames", "-U3", "--", path], on);
+  const args = mode === "staged" ? ["diff", "--cached"] : mode === "branch" ? ["diff", base] : mode === "commits" ? ["show", "--format=", "--diff-merges=first-parent", commit] : ["diff", "HEAD"];
+  const r = await git(root, [...args, "--no-ext-diff", "--no-color", "--no-renames", whole ? "-U100000" : "-U3", ...(ignoreWs ? ["-w"] : []), "--", path], on);
   if (!r.ok) return parse([r.err || "git diff failed"]);
   const all = r.out.split("\n"), first = all.findIndex((l) => l.startsWith("@@"));
-  return parse(first < 0 ? [/Binary/.test(r.out) ? "Binary file changed" : "No text changes"] : all.slice(first, first + 20000));
+  const rows = parse(first < 0 ? [/Binary/.test(r.out) ? "Binary file changed" : ignoreWs ? "Only whitespace changed" : "No text changes"] : all.slice(first, first + 20000));
+  rows.header = first < 0 ? [] : all.slice(0, first);
+  return rows;
 }
 
 function numstat(out, into) {
@@ -46,7 +86,7 @@ function numstat(out, into) {
 export default class Changes {
   init(_p, cx) {
     this.mode = "working"; this.split = false; this.files = []; this.rows = []; this.paired = null; this.key = null;
-    this.message = "";
+    this.message = ""; this.whole = false; this.ignoreWs = false; this.since = false; this.commits = null; this.commit = null; this.hunkAt = null;
     this.input = newInput("Commit message (staged changes)", this, "typing");
     this.input.on("change", (_e, cx) => { const had = Boolean(this.message.trim()); this.message = this.input.value(); if (had !== Boolean(this.message.trim())) cx.notify(); });
     this.input.on("submit", (_e, cx) => this.commit(cx));
@@ -84,14 +124,27 @@ export default class Changes {
             const status = x === "U" || y === "U" ? "U" : fresh || x === "A" ? "A" : x === "D" || y === "D" ? "D" : "M";
             files.push({ path, status, fresh, staged: !fresh && x !== " ", unstaged: fresh || y !== " ", ...(n[path] ?? { add: 0, del: 0 }) });
           }
+        } else if (mode === "commits" && !this.commit) {
+          const base = await mergeBase(repo);
+          const r = await git(root, ["log", "--format=%H%x1f%h%x1f%s%x1f%an%x1f%ar", "-n", "100", base ? `${base}..HEAD` : "HEAD"], on);
+          if (this.key !== key || this.mode !== mode) return;
+          this.commits = r.ok ? r.out.split("\n").filter(Boolean).map((l) => { const [sha, short, subject, author, when] = l.split("\x1f"); return { sha, short, subject, author, when }; }) : [];
         } else {
-          const base = mode === "branch" ? await mergeBase(repo) : null;
+          let base = mode === "branch" ? await mergeBase(repo) : null;
           if (mode === "branch" && !base) throw new Error(`No merge base with origin/${repo.defaultBranch}`);
-          this.base = base;
-          const range = mode === "staged" ? ["--cached"] : [base];
+          // Since the last review, when that snapshot still exists.
+          this.sinceGone = false;
+          const rev = mode === "branch" && this.since ? reviewedAt(repo) : null;
+          if (rev) {
+            if ((await git(root, ["cat-file", "-e", `${rev.sha}^{commit}`], on)).ok) base = rev.sha;
+            else this.sinceGone = true;
+          }
+          this.base = base; this.sinceBase = Boolean(rev) && !this.sinceGone;
+          const range = mode === "staged" ? ["--cached"] : mode === "commits" ? ["show", "--format=", "--diff-merges=first-parent", this.commit] : [base];
+          const cmd = mode === "commits" ? [] : ["diff"];
           const [ns, names] = await Promise.all([
-            git(root, ["diff", ...range, "--numstat", "-z", "--no-renames"], on),
-            git(root, ["diff", ...range, "--name-status", "-z", "--no-renames"], on),
+            git(root, [...cmd, ...range, "--numstat", "-z", "--no-renames"], on),
+            git(root, [...cmd, ...range, "--name-status", "-z", "--no-renames"], on),
           ]);
           if (!names.ok) throw new Error(names.err);
           const n = {}; numstat(ns.out, n);
@@ -129,8 +182,13 @@ export default class Changes {
   async loadFile(path, key) {
     const f = this.files.find((x) => x.path === path);
     if (!f || !this.repo) return;
-    const rows = await loadDiff({ root: this.repo.root, on: this.repo.on, path, mode: this.mode, base: this.base, fresh: this.mode === "working" && f.fresh });
-    if (this.key === key && this.selected === path) { this.rows = rows; this.paired = null; }
+    const seq = this.fileSeq = (this.fileSeq ?? 0) + 1;
+    const rows = await loadDiff({ ...this.diffProps(f) });
+    if (this.key === key && this.selected === path && seq === this.fileSeq) {
+      this.rows = rows; this.paired = null;
+      const seen = this.viewedMap()[path];
+      if (seen && seen.h !== changedHash(rows)) this.setViewed(path, null);
+    }
   }
 
   pick(path, cx) {
@@ -140,7 +198,79 @@ export default class Changes {
     cx.notify();
   }
 
-  setMode(mode, cx) { if (mode === this.mode) return; this.mode = mode; this.files = []; this.rows = []; this.selected = null; this.dismissed = false; this.load(cx, true); cx.notify(); }
+  setMode(mode, cx) { if (mode === this.mode) return; this.mode = mode; this.files = []; this.rows = []; this.selected = null; this.dismissed = false; this.commit = null; this.hunkAt = null; this.load(cx, true); cx.notify(); }
+
+  // Everything loadDiff and the diff pane need for a file of the current diff.
+  diffProps(f) {
+    return { root: this.repo.root, on: this.repo.on, path: f.path, mode: this.mode, base: this.base, fresh: this.mode === "working" && Boolean(f.fresh),
+      commit: this.commit, whole: this.whole, ignoreWs: this.ignoreWs };
+  }
+
+  // Reloads the open file's diff (after a view option changes).
+  reloadFile(cx) {
+    this.hunkAt = null;
+    const path = this.selected, key = this.key;
+    if (path) cx.spawn(async (cx) => { await this.loadFile(path, key); cx.notify(); });
+    cx.notify();
+  }
+
+  openCommit(sha, cx) { this.commit = sha; this.files = []; this.rows = []; this.selected = null; this.dismissed = false; this.load(cx, true); cx.notify(); }
+
+  // --- viewed ---
+  viewScope() { return JSON.stringify([this.repo?.on ?? null, this.repo?.root, this.mode, this.mode === "commits" ? this.commit : this.mode === "branch" ? this.base : null]); }
+  viewedMap() { return shared(VIEWED)?.[this.viewScope()]?.files ?? {}; }
+  isViewed(f) { const v = this.viewedMap()[f.path]; return Boolean(v) && v.n === `${f.add}/${f.del}`; }
+
+  setViewed(path, entry) {
+    const all = { ...(shared(VIEWED) ?? {}) }, scope = this.viewScope();
+    const files = { ...(all[scope]?.files ?? {}) };
+    if (entry) files[path] = entry; else delete files[path];
+    all[scope] = { at: Date.now(), files };
+    const keys = Object.keys(all).sort((a, b) => all[b].at - all[a].at);
+    for (const k of keys.slice(60)) delete all[k];
+    setShared(VIEWED, all);
+  }
+
+  // Ticks the open file and moves on to the next one not viewed (or unticks it).
+  toggleViewed(f, cx) {
+    if (this.isViewed(f)) { this.setViewed(f.path, null); return cx.notify(); }
+    if (f.path !== this.selected || !this.rows.length) return;
+    this.setViewed(f.path, { n: `${f.add}/${f.del}`, h: changedHash(this.rows) });
+    const i = this.files.indexOf(f), next = [...this.files.slice(i + 1), ...this.files.slice(0, i)].find((x) => !this.isViewed(x));
+    if (next) this.pick(next.path, cx); else cx.notify();
+  }
+
+  // --- hunks ---
+  // Why a hunk can't be staged or unstaged here, or null when it can.
+  hunkBlock(f) {
+    if (this.ignoreWs) return "Turn off Hide whitespace to stage hunks.";
+    if (this.mode === "staged") return null;
+    if (this.mode !== "working") return "Hunks are staged from Working or Staged.";
+    if (f?.fresh) return "A new file is staged whole.";
+    if (f?.staged && f?.unstaged) return "Partly staged: unstage it, or finish from Staged.";
+    return null;
+  }
+
+  stageHunk(cx) {
+    const repo = this.repo, at = this.hunkAt;
+    if (!repo || !at || this.rows.hunks?.[at.hunk] == null) return;
+    const reverse = this.mode === "staged";
+    cx.spawn(async (cx) => {
+      const r = await applyHunk(repo, hunkPatch(this.rows, at.hunk), reverse);
+      if (!r.ok) notify({ title: reverse ? "Couldn't unstage the hunk" : "Couldn't stage the hunk", body: String(r.err).slice(0, 400), level: "error" });
+      this.hunkAt = null;
+      this.load(cx, true);
+    });
+  }
+
+  review(cx) {
+    const repo = this.repo;
+    cx.spawn(async (cx) => {
+      try { await markReviewed(repo); notify({ title: "Marked reviewed", body: "Since review shows what changes from here.", level: "success", timeout: 3000 }); }
+      catch (e) { notify({ title: "Couldn't mark it reviewed", body: String(e?.message ?? e), level: "error" }); }
+      cx.notify();
+    });
+  }
 
   stage(f, cx) {
     const repo = this.repo;
@@ -161,6 +291,8 @@ export default class Changes {
   }
 
   pickLine(rowOrPair, cx) {
+    const head = rowOrPair?.head ?? rowOrPair;
+    if (head?.kind === "@" && this.selected) { this.hunkAt = { path: this.selected, hunk: head.hunk, old: head.old, new: head.new }; this.noteAt = null; return cx.notify(); }
     const at = lineOf(rowOrPair), sel = this.selected;
     if (!at || !sel) return;
     this.noteAt = { path: sel, ...at };
@@ -214,7 +346,7 @@ export default class Changes {
   }
 
   fileRow(f, t) {
-    const parts = f.path.split("/"), name = parts.pop(), on = this.selected === f.path;
+    const parts = f.path.split("/"), name = parts.pop(), on = this.selected === f.path, viewed = this.isViewed(f);
     const color = f.status === "A" ? t.ansi2 : f.status === "D" || f.status === "U" ? t.ansi1 : t.ansi3;
     const checked = f.staged && !f.unstaged, partial = f.staged && f.unstaged;
     return h_flex().id(`ch-${f.path}`).h(26).flex_none().mx(6).px(6).gap(7).items_center().rounded(6).cursor_pointer().text_size(12.5)
@@ -226,9 +358,21 @@ export default class Changes {
         .tooltip(checked ? "Unstage" : "Stage").on_click((_e, cx) => { cx.stop_propagation(); this.stage(f, cx); })
         .when(checked, (e) => e.child(svg(icon("check")).size(10))).when(partial, (e) => e.child(div().w(6).h(2).bg(t.accent)))))
       .child(div().w(12).flex_none().text_size(11).text_color(color).child(str(f.status)))
-      .child(h_flex().flex_1().min_w(0).child(div().flex_none().max_w(260).truncate().text_color(t.dim).child(parts.length ? parts.join("/") + "/" : "")).child(div().truncate().child(str(name))))
-      .when(f.add > 0, (e) => e.child(div().text_size(11).text_color(t.ansi2).child(`+${f.add}`)))
-      .when(f.del > 0, (e) => e.child(div().text_size(11).text_color(t.ansi1).child(`−${f.del}`)));
+      .child(h_flex().flex_1().min_w(0).child(div().flex_none().max_w(260).truncate().text_color(t.dim).child(parts.length ? parts.join("/") + "/" : "")).child(div().truncate().when(viewed, (e) => e.text_color(t.dim)).child(str(name))))
+      .when(f.add > 0, (e) => e.child(div().text_size(11).text_color(viewed ? t.dim : t.ansi2).child(`+${f.add}`)))
+      .when(f.del > 0, (e) => e.child(div().text_size(11).text_color(viewed ? t.dim : t.ansi1).child(`−${f.del}`)))
+      .when(viewed, (e) => e.child(svg(icon("check")).size(11).text_color(t.done)));
+  }
+
+  commitList(t) {
+    const list = this.commits ?? [];
+    if (!list.length) return empty(this.commits === null || this.loading ? "Loading commits…" : "No commits on this branch yet");
+    return scrollArea("ch-commits", list.map((c) => h_flex().id(`ch-c-${c.sha}`).h(40).flex_none().mx(6).px(8).gap(8).items_center().rounded(6).cursor_pointer()
+      .hover((s) => s.bg(t.hover)).on_click((_e, cx) => this.openCommit(c.sha, cx))
+      .child(svg(icon("commit")).size(13).flex_none().text_color(t.muted))
+      .child(v_flex().flex_1().min_w(0)
+        .child(div().truncate().text_size(12.5).child(str(c.subject)))
+        .child(div().truncate().text_size(10.5).text_color(t.dim).child(`${str(c.short)} · ${str(c.author)} · ${str(c.when)}`)))));
   }
 
   render(cx) {
@@ -237,17 +381,32 @@ export default class Changes {
     const add = files.reduce((n, f) => n + f.add, 0), del = files.reduce((n, f) => n + f.del, 0);
     const staged = files.filter((f) => f.staged).length;
     const sel = files.find((f) => f.path === this.selected);
+    const viewedCount = files.filter((f) => this.isViewed(f)).length, rev = this.mode === "branch" ? reviewedAt(repo) : null;
+    const listing = this.mode === "commits" && !this.commit, shown = this.commits?.find((c) => c.sha === this.commit);
     const canCommit = Boolean(this.message.trim()) && staged > 0 && !this.busy;
     const listHeight = Math.min(files.length * 26 + 10, 240);
     return v_flex().size_full().min_h(0).text_color(t.foreground)
       .child(header("Changes",
-        files.length ? h_flex().gap(6).text_size(11).child(div().text_color(t.dim).child(`${files.length} files`)).child(div().text_color(t.ansi2).child(`+${add}`)).child(div().text_color(t.ansi1).child(`−${del}`)) : null,
+        files.length ? h_flex().gap(6).text_size(11).child(div().text_color(t.dim).child(viewedCount ? `${viewedCount}/${files.length} viewed` : `${files.length} files`)).child(div().text_color(t.ansi2).child(`+${add}`)).child(div().text_color(t.ansi1).child(`−${del}`)) : null,
+        iconButton("ch-whole", "expand", this.whole ? "Show only the changes" : "Show whole files", (_e, cx) => { this.whole = !this.whole; this.reloadFile(cx); }, { active: this.whole }),
+        iconButton("ch-ws", "whitespace", this.ignoreWs ? "Show whitespace changes" : "Hide whitespace changes", (_e, cx) => { this.ignoreWs = !this.ignoreWs; this.reloadFile(cx); }, { active: this.ignoreWs }),
         iconButton("ch-split", this.split ? "unified" : "columns", this.split ? "Unified diff" : "Side-by-side diff", (_e, cx) => { this.split = !this.split; cx.notify(); }, { active: this.split }),
         iconButton("ch-refresh", "refresh", "Refresh", (_e, cx) => { invalidate(`base:`); this.load(cx, true); }, { busy: this.loading })))
       .child(segmented("ch-mode", MODES, this.mode, (m, cx) => this.setMode(m, cx)))
-      .when(this.mode === "branch" && Boolean(repo), (e) => e.child(div().px(12).pb(6).text_size(11).text_color(t.dim).child(`${repo.branch ?? "HEAD"} vs origin/${repo.defaultBranch} (merge base ${this.base?.slice(0, 7) ?? "…"}), including uncommitted`)))
+      .when(this.mode === "branch" && Boolean(repo), (e) => e.child(h_flex().px(12).pb(6).gap(6).items_center().text_size(11).text_color(t.dim)
+        .child(div().flex_1().min_w(0).child(this.sinceBase
+          ? `Since you marked it reviewed ${ago(rev?.at)}, including uncommitted`
+          : `${repo.branch ?? "HEAD"} vs origin/${repo.defaultBranch} (merge base ${this.base?.slice(0, 7) ?? "…"}), including uncommitted${this.sinceGone ? " · the reviewed state is gone, showing the whole branch" : ""}`))
+        .when(Boolean(rev), (e) => e.child(button("ch-since", this.since ? "Whole branch" : "Since review", (_e, cx) => { this.since = !this.since; this.selected = null; this.load(cx, true); cx.notify(); })))
+        .child(button("ch-mark", "Mark reviewed", (_e, cx) => this.review(cx), { glyph: "check" }))))
+      .when(this.mode === "commits" && Boolean(this.commit), (e) => e.child(h_flex().id("ch-commit-bar").mx(10).mb(6).px(6).h(28).gap(6).items_center().rounded(6).bg(t.raised).cursor_pointer()
+        .hover((s) => s.bg(t.hover)).on_click((_e, cx) => { this.commit = null; this.files = []; this.selected = null; this.load(cx, true); cx.notify(); })
+        .child(svg(icon("arrow-left")).size(12).text_color(t.muted))
+        .child(div().flex_none().text_size(11).text_color(t.accent).child(str(shown?.short ?? this.commit.slice(0, 7))))
+        .child(div().flex_1().min_w(0).truncate().text_size(11.5).child(str(shown?.subject)))))
+      .when(listing && !this.error, (e) => e.child(div().flex_1().min_h(0).flex().flex_col().child(this.commitList(t))))
       .when(Boolean(this.error), (e) => e.child(errorBox(this.error)))
-      .when(!this.error && !files.length, (e) => e.child(empty(this.loading ? "Loading changes…" : !repo ? "No repository" : this.mode === "staged" ? "Nothing staged" : "No changes")))
+      .when(!this.error && !files.length && !listing, (e) => e.child(empty(this.loading ? "Loading changes…" : !repo ? "No repository" : this.mode === "staged" ? "Nothing staged" : this.sinceBase ? "Nothing changed since your review" : "No changes")))
       .when(files.length > 0, (e) => e
         .child(div().h(listHeight).flex_none().flex().flex_col().child(scrollArea("ch-files", files.map((f) => this.fileRow(f, t)))))
         .child(this.notesBar(t) ?? div())
@@ -258,11 +417,16 @@ export default class Changes {
         .when(Boolean(sel), (e) => e
           .child(h_flex().h(30).flex_none().px(10).gap(4).items_center().border_t(1).border_b(1).border_color(t.border).bg(t.chrome)
             .child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.muted).child(str(sel.path)))
-            .child(iconButton("ch-open-pane", "split", "Open diff in a pane", () => run("pane.split", { direction: "right", mod: "devkit",
-              props: { view: "diff", root: repo.root, on: repo.on, path: sel.path, mode: this.mode, base: this.base, fresh: Boolean(sel.fresh) } })))
+            .child(iconButton("ch-viewed", "check", this.isViewed(sel) ? "Viewed (click to untick)" : "Mark viewed and go to the next file", (_e, cx) => this.toggleViewed(sel, cx), { active: this.isViewed(sel) }))
+            .child(iconButton("ch-open-pane", "split", "Open diff in a pane", () => run("pane.split", { direction: "right", mod: "devkit", props: { view: "diff", ...this.diffProps(sel) } })))
             .when(isMarkdown(sel.path) && sel.status !== "D", (e) => e.child(iconButton("ch-md", "book", "Read in the document viewer", () => run("pane.split", { direction: "right", mod: "devkit",
               props: { view: "markdown", path: `${repo.root}/${sel.path}`, on: repo.on } }))))
             .child(iconButton("ch-edit", "edit", "Edit in a split", () => editFile(`${repo.root}/${sel.path}`, repo.root))))
+          .when(Boolean(this.hunkAt) && this.hunkAt?.path === sel?.path, (e) => e.child(h_flex().flex_none().px(10).py(6).gap(6).items_center().border_b(1).border_color(t.border).bg(t.surface)
+            .child(div().flex_1().min_w(0).truncate().text_size(11).text_color(this.hunkBlock(sel) ? t.dim : t.accent)
+              .child(this.hunkBlock(sel) ?? `Hunk at line ${this.mode === "staged" ? this.hunkAt.old : this.hunkAt.new}`))
+            .when(!this.hunkBlock(sel), (e) => e.child(button("ch-hunk", this.mode === "staged" ? "Unstage hunk" : "Stage hunk", (_e, cx) => this.stageHunk(cx), { primary: true })))
+            .child(button("ch-hunk-x", "Cancel", (_e, cx) => { this.hunkAt = null; cx.notify(); }))))
           .when(Boolean(this.noteAt), (e) => e.child(h_flex().flex_none().px(10).py(6).gap(6).items_center().border_b(1).border_color(t.border).bg(t.surface)
             .child(div().flex_none().text_size(11).text_color(t.accent).child(`${this.noteAt.path.split("/").pop()}:${this.noteAt.line}`))
             .child(div().flex_1().min_w(0).h(26).px(8).flex().items_center().rounded(6).border_1().border_color(this.typingNote ? t.accent : t.border).bg(t.background).cursor_text()
