@@ -23,8 +23,10 @@ export default class MarkdownView {
     this.input = newInput("Note on the selection, or on the whole document…  (Enter to add)", this, "typing");
     this.input.on("submit", (_e, cx) => this.addNote(cx));
     this.open(p.path ?? null, cx, false);
-    // Remote files have no watch: read again every 4s while the window is shown.
-    this.timer = cx.timer.every(4000, (cx) => { if (this.on && this.path && window()?.visible !== false) this.load(cx, true); });
+    // Read again every 2s while shown: remote files have no watch, and a local
+    // watch can miss a change (symlinked paths, atomic saves, Linux limits).
+    // An unchanged file costs a read and nothing else.
+    this.timer = cx.timer.every(2000, (cx) => { if (this.path && window()?.visible !== false) this.load(cx, true); });
   }
 
   close() { this.watch?.cancel(); this.code?.release(); this.scroll?.release(); }
@@ -53,7 +55,8 @@ export default class MarkdownView {
     });
   }
 
-  // Local files reload when their folder changes (at most every 400ms).
+  // Local files also reload when anything in their folder changes (the watch
+  // reports resolved paths, so don't match the file's own; load() skips no-ops).
   watchFile(path, cx) {
     this.watching = path;
     cx.spawn(async (cx) => {
@@ -61,7 +64,7 @@ export default class MarkdownView {
         this.watch = watchFolder(dirOf(path));
         const changed = await this.watch.catch(() => null);
         if (this.watching !== path || changed === null) return;
-        if (!changed.length || !changed.some((c) => c === path || c === dirOf(path))) continue;
+        if (!changed.length) continue;
         await cx.sleep(400);
         this.load(cx, true);
       }
