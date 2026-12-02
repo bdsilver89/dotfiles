@@ -78,6 +78,7 @@
                   "children": [
                     { "id": "files", "type": "block", "content": { "mod": "devkit", "props": { "view": "files" } } },
                     { "id": "changes", "type": "block", "content": { "mod": "devkit", "props": { "view": "changes" } } },
+                    { "id": "search", "type": "block", "content": { "mod": "devkit", "props": { "view": "search" } } },
                     { "id": "ci", "type": "block", "content": { "mod": "devkit", "props": { "view": "ci" } } },
                     { "id": "slack", "type": "block", "content": { "mod": "devkit", "props": { "view": "slack" } } }
                   ]

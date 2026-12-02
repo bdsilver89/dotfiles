@@ -47,6 +47,18 @@
       "words": "cycle"
     },
     {
+      "title": "Developer: go to file",
+      "command": "devkit.goto",
+      "group": "Developer",
+      "words": "open file find fuzzy quick open"
+    },
+    {
+      "title": "Developer: search in project",
+      "command": "devkit.search",
+      "group": "Developer",
+      "words": "grep ripgrep find in files text"
+    },
+    {
       "title": "Developer: documents",
       "command": "devkit.docs",
       "group": "Developer",

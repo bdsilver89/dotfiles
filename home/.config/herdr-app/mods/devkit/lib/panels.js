@@ -7,6 +7,7 @@ export const PANEL = "dev-panel", STACK = "dev-panel-body";
 export const PANELS = [
   { id: "changes", label: "Changes", icon: "diff" },
   { id: "files", label: "Files", icon: "files" },
+  { id: "search", label: "Search", icon: "search" },
   { id: "ci", label: "CI", icon: "ci" },
   { id: "slack", label: "Slack", icon: "chat" },
 ];

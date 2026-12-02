@@ -68,6 +68,20 @@ Commits (the branch's commits, one at a time), unified or side by side:
 - Click a changed line to leave a note; **Send to agent** delivers them all,
   with file:line and code, to the agent on that branch.
 
+## Go to file and search
+
+**Go to file** ("Developer: go to file") opens any file of the focused
+pane's repo by a few letters of its path: words in any order (`dk main`
+finds `devkit/main.js`), `:12` for a line. With nothing typed, recently
+opened files come first. Enter opens it beside the focused pane (Markdown in
+the document viewer), Cmd/Ctrl+Enter in your editor.
+
+**Search** (a side panel tab, or "Developer: search in project") runs
+ripgrep on the repo's machine (`git grep` where rg isn't installed), with
+match case, whole word and regex toggles and an include glob (`src/**`,
+`!*.test.*`). Hidden files are searched, `.gitignore`d ones aren't. Results
+group by file; click a match to open it at its line.
+
 ## Documents
 
 A Markdown viewer as a pane, for reading (and reviewing) what agents write:
@@ -129,12 +143,13 @@ GitHub uses the `gh` CLI's own login.
 The palette has a "Developer" group. To bind keys, add to your `keys.json`:
 
 ```json
-"layout:developer": { "cmd-shift-b": "devkit.toggle", "cmd-shift-g": "devkit.changes", "cmd-shift-j": "devkit.work" }
+"layout:developer": { "cmd-o": "devkit.goto", "cmd-shift-f": "devkit.search", "cmd-shift-b": "devkit.toggle", "cmd-shift-g": "devkit.changes", "cmd-shift-j": "devkit.work" }
 ```
 
 Commands: `devkit.work`, `devkit.work-inbox`, `devkit.work-prs`,
 `devkit.work-jira`, `devkit.work-linear`, `devkit.toggle`, `devkit.files`,
-`devkit.changes`, `devkit.ci`, `devkit.slack`, `devkit.setup`, `devkit.reload`.
+`devkit.changes`, `devkit.ci`, `devkit.slack`, `devkit.goto`, `devkit.search`,
+`devkit.docs`, `devkit.setup`, `devkit.reload`.
 
 ## Developing
 

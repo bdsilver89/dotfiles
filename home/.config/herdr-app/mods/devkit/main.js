@@ -17,8 +17,10 @@ import Work from "./views/work.js";
 import Start from "./views/start.js";
 import NewIssue from "./views/newissue.js";
 import Markdown from "./views/markdown.js";
+import Goto from "./views/goto.js";
+import Search from "./views/search.js";
 
-const VIEWS = { tabbar: TabBar, status: Status, files: Files, changes: Changes, ci: Ci, slack: Slack, diff: Diff, file: FileView, setup: Setup, detail: Detail, boardpicker: BoardPicker, work: Work, start: Start, newissue: NewIssue, markdown: Markdown };
+const VIEWS = { tabbar: TabBar, status: Status, files: Files, changes: Changes, ci: Ci, slack: Slack, diff: Diff, file: FileView, setup: Setup, detail: Detail, boardpicker: BoardPicker, work: Work, start: Start, newissue: NewIssue, markdown: Markdown, goto: Goto, search: Search };
 
 export default class Devkit extends View {
   init(_p, cx) {
