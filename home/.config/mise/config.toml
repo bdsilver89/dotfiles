@@ -19,6 +19,7 @@ starship = "latest"
 tree-sitter = "latest"
 "github:agavra/tuicr" = "latest"
 zoxide = "latest"
+just = "latest"
 
 # Package managers
 uv = "latest"
