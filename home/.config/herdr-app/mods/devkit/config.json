@@ -2,6 +2,7 @@
   "agent": null,
   "base_branch": null,
   "editor": ["nvim"],
+  "links": "markdown",
   "linear": {
     "token": { "env": "LINEAR_API_KEY" },
     "limit": 50

@@ -8,6 +8,7 @@ import { header, iconButton, segmented, button, empty, errorBox, newInput, scrol
 import { parse, pairs, diffView, lineOf } from "../lib/diff.js";
 import { notesFor, addNote, removeNote, clearNotes, sendNotes } from "../lib/notes.js";
 import { editFile } from "./files.js";
+import { isMarkdown } from "../lib/markdown.js";
 
 const MODES = [{ id: "working", label: "Working" }, { id: "staged", label: "Staged" }, { id: "branch", label: "Branch" }];
 
@@ -259,6 +260,8 @@ export default class Changes {
             .child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.muted).child(str(sel.path)))
             .child(iconButton("ch-open-pane", "split", "Open diff in a pane", () => run("pane.split", { direction: "right", mod: "devkit",
               props: { view: "diff", root: repo.root, on: repo.on, path: sel.path, mode: this.mode, base: this.base, fresh: Boolean(sel.fresh) } })))
+            .when(isMarkdown(sel.path) && sel.status !== "D", (e) => e.child(iconButton("ch-md", "book", "Read in the document viewer", () => run("pane.split", { direction: "right", mod: "devkit",
+              props: { view: "markdown", path: `${repo.root}/${sel.path}`, on: repo.on } }))))
             .child(iconButton("ch-edit", "edit", "Edit in a split", () => editFile(`${repo.root}/${sel.path}`, repo.root))))
           .when(Boolean(this.noteAt), (e) => e.child(h_flex().flex_none().px(10).py(6).gap(6).items_center().border_b(1).border_color(t.border).bg(t.surface)
             .child(div().flex_none().text_size(11).text_color(t.accent).child(`${this.noteAt.path.split("/").pop()}:${this.noteAt.line}`))

@@ -28,6 +28,7 @@ export default class Status {
         else if (c === "setup") openSetup();
         else if (c === "pending") await runPending();
         else if (c in WORK) openWork(WORK[c]);
+        else if (c === "docs") run("pane.split", { direction: "right", mod: "devkit", props: { view: "markdown" } });
         else if (c === "reload") { run("layout.switch", { name: "main" }); run("layout.switch", { name: "developer" }); }
         else if (PANELS.some((p) => p.id === c)) showPanel(c, { toggle: false });
         cx.notify();

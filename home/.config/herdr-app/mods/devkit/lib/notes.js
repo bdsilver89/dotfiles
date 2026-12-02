@@ -33,14 +33,24 @@ export function notesMessage(notes) {
 export async function sendNotes(repo) {
   const notes = notesFor(repo);
   if (!notes.length) return;
-  const text = notesMessage(notes), work = workOn({ branch: repo.branch, on: repo.on });
+  if (await deliverNotes(repo, notesMessage(notes), notes.length, `review ${repo.branch ?? ""}`)) clearNotes(repo);
+}
+
+// The agent that would get notes for this checkout, or null (one gets started).
+export const notesAgent = (repo) => (repo?.branch ? workOn({ branch: repo.branch, on: repo.on })?.agent ?? null : null);
+
+// Sends `text` to the agent on the repo's branch, or starts one with it as the
+// task. Resolves true when it went out.
+export async function deliverNotes(repo, text, count, name) {
+  const work = repo?.branch ? workOn({ branch: repo.branch, on: repo.on }) : null;
+  const what = `${count} note${count === 1 ? "" : "s"}`;
   if (work?.agent) {
     const r = await hc(["send", work.agent.address, text]).catch((e) => ({ code: 1, stderr: String(e) }));
-    if (r.code !== 0) return notify({ title: "Notes not sent", body: String(r.stderr || r.stdout).slice(0, 300), level: "error" });
-    notify({ title: `${notes.length} note${notes.length === 1 ? "" : "s"} sent`, body: `to ${work.agent.program?.name ?? "the agent"} in ${work.space.name}`, level: "success", timeout: 3000 });
+    if (r.code !== 0) { notify({ title: "Notes not sent", body: String(r.stderr || r.stdout).slice(0, 300), level: "error" }); return false; }
+    notify({ title: `${what} sent`, body: `to ${work.agent.program?.name ?? "the agent"} in ${work.space.name}`, level: "success", timeout: 3000 });
   } else {
-    await startHere({ task: text, name: `review ${repo.branch ?? ""}`.slice(0, 40), folder: repo.root, on: repo.on });
-    notify({ title: "No agent on this branch", body: "Started one with your notes.", level: "info", timeout: 3000 });
+    await startHere({ task: text, name: String(name ?? "review").slice(0, 40), folder: repo.root, on: repo.on });
+    notify({ title: repo?.branch ? "No agent on this branch" : "No agent here", body: `Started one with your ${what}.`, level: "info", timeout: 3000 });
   }
-  clearNotes(repo);
+  return true;
 }

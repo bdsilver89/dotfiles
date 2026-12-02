@@ -188,7 +188,8 @@ export default class Files {
       return v_flex().size_full().min_h(0).text_color(t.foreground)
         .child(header(this.file.split("/").pop(),
           iconButton("fv-back", "arrow-left", "Back to tree", (_e, cx) => this.show(null, cx)),
-          iconButton("fv-pane", "split", "Open in a pane", () => run("pane.split", { direction: "right", mod: "devkit", props: { view: "file", path: abs, on: this.on } })),
+          iconButton("fv-pane", "split", isMarkdown(this.file) ? "Open in the document viewer" : "Open in a pane",
+            () => run("pane.split", { direction: "right", mod: "devkit", props: { view: isMarkdown(this.file) ? "markdown" : "file", path: abs, on: this.on } })),
           isMarkdown(this.file) ? iconButton("fv-md", this.source ? "detail" : "file", this.source ? "Rendered" : "Source", (_e, cx) => { this.source = !this.source; cx.notify(); }) : null,
           iconButton("fv-edit", "edit", "Edit in a split", () => editFile(abs, folder))))
         .child(div().px(12).py(4).flex_none().text_size(11).text_color(t.dim).truncate().child(str(this.file)))

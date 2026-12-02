@@ -47,6 +47,12 @@
       "words": "cycle"
     },
     {
+      "title": "Developer: documents",
+      "command": "devkit.docs",
+      "group": "Developer",
+      "words": "markdown md readme plan spec docs viewer preview notes"
+    },
+    {
       "title": "Developer: set up integrations",
       "command": "devkit.setup",
       "group": "Developer",
@@ -89,5 +95,11 @@
       "words": "messages mentions"
     }
   ],
-  "focusable": true
+  "focusable": true,
+  "link_handlers": [
+    {
+      "kind": "file",
+      "pattern": "."
+    }
+  ]
 }

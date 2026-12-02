@@ -55,6 +55,25 @@ delivers all notes, with file:line and code, to the agent on that branch), **Fil
 **CI** (this branch's runs, logs, rerun, fix with agent) and **Slack**. The
 status bar names the branch, the issue it was started for, its PR and checks.
 
+## Documents
+
+A Markdown viewer as a pane, for reading (and reviewing) what agents write:
+plans, specs, READMEs. Open it from a Markdown file in Files or Changes, by
+Cmd/Ctrl-clicking a `.md` path in a terminal, or with "Developer: documents"
+(the repo's Markdown files, changed ones first).
+
+- An outline that jumps to headings, a Source toggle, and links that open the
+  next document in place (Back returns); `#anchors` jump within it.
+- It reloads as the file changes, so an agent's edits appear as they're made.
+- Select a passage and type a note, or type one with nothing selected for the
+  whole document. Notes stay highlighted, follow their passage as the file
+  changes, and **Send** delivers them all, quoted with line numbers, to the
+  agent on that branch (or starts one).
+
+Terminal links: Markdown always opens in the viewer. Other paths open in the
+file view at their `:line` when the terminal is on another machine, where
+Herdr has nowhere to open them, or everywhere with `"links": "all"`.
+
 ## Setup
 
 Click the gear at the top right (or the palette's "Developer: set up
@@ -85,6 +104,7 @@ or a literal string.
 | `agent` | `null`: the most-used installed agent from Herdr's menu; or an argv like `["claude"]` |
 | `base_branch` | `null`: origin's default branch |
 | `editor` | `["nvim"]` |
+| `links` | `"markdown"`: Cmd/Ctrl-clicked `.md` paths open in the viewer (and remote files in the file view); `"all"`: every file opens in the file view |
 | `linear.token` | `$LINEAR_API_KEY` (personal API key) |
 | `jira.site`, `jira.email`, `jira.token`, `jira.jql` | `null`, `$JIRA_EMAIL`, `$JIRA_API_TOKEN`, your open issues |
 | `slack.token`, `slack.channels` | `$SLACK_TOKEN` (xoxp user token: search:read, channels:history, groups:history, channels:read, groups:read, users:read), `[]` (up to 4 shown) |
