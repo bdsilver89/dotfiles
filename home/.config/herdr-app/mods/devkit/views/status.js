@@ -13,6 +13,7 @@ import { openSetup } from "./setup.js";
 import { runPending } from "../lib/confirm.js";
 import { openWork } from "../lib/open.js";
 import { openGoto } from "./goto.js";
+import { openKeys } from "./keys.js";
 
 // devkit.<command> → what the Work tab opens on. The old panel names still work.
 const WORK = { work: {}, "work-inbox": { source: "inbox" }, "work-agents": { source: "agents" }, agents: { source: "agents" }, inbox: { source: "inbox" }, "work-prs": { source: "prs" }, prs: { source: "prs" },
@@ -30,6 +31,7 @@ export default class Status {
         else if (c === "pending") await runPending();
         else if (c in WORK) openWork(WORK[c]);
         else if (c === "goto") openGoto();
+        else if (c === "keys") openKeys();
         else if (c === "search") { showPanel("search", { toggle: false }); setShared("devkit.search.focus", Date.now()); }
         else if (c === "docs") run("pane.split", { direction: "right", mod: "devkit", props: { view: "markdown" } });
         else if (c === "reload") { run("layout.switch", { name: "main" }); run("layout.switch", { name: "developer" }); }

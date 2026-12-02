@@ -71,6 +71,12 @@
       "words": "tokens linear jira slack github keychain configure"
     },
     {
+      "title": "Developer: set up keys",
+      "command": "devkit.keys",
+      "group": "Developer",
+      "words": "shortcuts keybindings keymap keys.json windows"
+    },
+    {
       "title": "Developer: reload devkit",
       "command": "devkit.reload",
       "group": "Developer",

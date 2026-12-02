@@ -140,16 +140,33 @@ GitHub uses the `gh` CLI's own login.
 
 ## Keys
 
-The palette has a "Developer" group. To bind keys, add to your `keys.json`:
+The palette has a "Developer" group. **"Developer: set up keys"** gives each
+command the first free key on that computer and, when you confirm, adds them
+to `keys.json` under `layout:developer` (so they only apply in this layout).
+It checks every existing binding, terminal ones included, so it won't take
+a key Herdr or you already use. On macOS it tries Cmd keys; on Windows and
+Linux Ctrl+Shift ones, since plain Ctrl+letters belong to the shell, Ctrl+Alt
+is AltGr on Windows, and Ctrl+Shift+F is Herdr's find in terminal:
+
+| Command | macOS | Windows / Linux |
+|---|---|---|
+| Go to file | `cmd-o` (else `cmd-shift-o`) | `ctrl-shift-o` (else `ctrl-shift-y`) |
+| Search in project | `cmd-shift-f` (else `cmd-alt-f`) | `ctrl-shift-s` (else `ctrl-shift-h`) |
+| Work tab | `cmd-shift-j` | `ctrl-shift-j` (else `ctrl-shift-u`) |
+| Changes panel | `cmd-shift-g` | `ctrl-shift-g` |
+| Side panel | `cmd-shift-b` | `ctrl-shift-b` |
+| Documents | `cmd-shift-m` | `ctrl-shift-m` |
+
+Or bind them yourself, e.g.:
 
 ```json
-"layout:developer": { "cmd-o": "devkit.goto", "cmd-shift-f": "devkit.search", "cmd-shift-b": "devkit.toggle", "cmd-shift-g": "devkit.changes", "cmd-shift-j": "devkit.work" }
+"layout:developer": { "ctrl-shift-o": "devkit.goto", "ctrl-shift-s": "devkit.search" }
 ```
 
 Commands: `devkit.work`, `devkit.work-inbox`, `devkit.work-prs`,
 `devkit.work-jira`, `devkit.work-linear`, `devkit.toggle`, `devkit.files`,
 `devkit.changes`, `devkit.ci`, `devkit.slack`, `devkit.goto`, `devkit.search`,
-`devkit.docs`, `devkit.setup`, `devkit.reload`.
+`devkit.docs`, `devkit.keys`, `devkit.setup`, `devkit.reload`.
 
 ## Developing
 

@@ -15,6 +15,7 @@ export const watchFolder = fn("watchFolder", () => Object.assign(Promise.reject(
 export const nextCommand = fn("nextCommand", () => new Promise(() => {}));
 export const notify = fn("notify", () => null);
 export const machines = fn("machines", () => [{ name: null, layout: "ready" }]);
+export const keys = fn("keys", () => []);
 export const home = fn("home", () => H.appHome?.().replace(/[\\/]\.config[\\/]herdr-app$/, "") ?? "");
 
 // Core: present in every Herdr that runs mods.
