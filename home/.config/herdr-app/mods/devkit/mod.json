@@ -59,6 +59,12 @@
       "words": "grep ripgrep find in files text"
     },
     {
+      "title": "Developer: run\u2026",
+      "command": "devkit.actions",
+      "group": "Developer",
+      "words": "actions scripts dev test build tasks devkit.json setup"
+    },
+    {
       "title": "Developer: documents",
       "command": "devkit.docs",
       "group": "Developer",

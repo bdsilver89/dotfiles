@@ -14,6 +14,7 @@ export const WANTED = [
   { action: "devkit.work", label: "Work tab", mac: ["cmd-shift-j"], other: ["ctrl-shift-j", "ctrl-shift-u"] },
   { action: "devkit.changes", label: "Changes panel", mac: ["cmd-shift-g"], other: ["ctrl-shift-g"] },
   { action: "devkit.toggle", label: "Show or hide the side panel", mac: ["cmd-shift-b"], other: ["ctrl-shift-b"] },
+  { action: "devkit.actions", label: "Run an action", mac: ["cmd-shift-r"], other: ["ctrl-shift-r"] },
   { action: "devkit.docs", label: "Documents", mac: ["cmd-shift-m"], other: ["ctrl-shift-m"] },
 ];
 

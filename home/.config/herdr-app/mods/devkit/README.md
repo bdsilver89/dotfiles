@@ -68,6 +68,35 @@ Commits (the branch's commits, one at a time), unified or side by side:
 - Click a changed line to leave a note; **Send to agent** delivers them all,
   with file:line and code, to the agent on that branch.
 
+## Per-repo setup and actions
+
+A `.devkit.json` at a repo's root (commit it to share it) says how to set up
+a new worktree and which commands to keep at hand:
+
+```json
+{
+  "setup": ["pnpm install"],
+  "copy": [".env", ".env.local"],
+  "actions": [
+    { "name": "Dev", "command": "pnpm dev" },
+    { "name": "Test", "command": "pnpm test", "place": "down" }
+  ]
+}
+```
+
+- When Work starts an agent in a new worktree, `copy` brings those files over
+  from the main checkout (they're usually gitignored) and `setup` runs there
+  through your login shell, so mise/nvm tools are on the PATH, before the
+  agent starts. Toasts say how it went; the agent starts even if setup fails.
+- The ▶ button at the top right (or "Developer: run…") lists the actions. Each
+  runs in a new tab (`"place": "tab"`, the default) or a split (`"right"`,
+  `"down"`) at the repo, through your login shell, and the terminal stays
+  open on a shell when the command ends. The menu can also run setup again,
+  and create or edit `.devkit.json`.
+- For a repo you can't commit to, put the same keys in
+  `~/.config/herdr-app/devkit.json` under `"projects": { "owner/repo": { … } }`
+  (or the repo's folder name); they win over the file's, key by key.
+
 ## Go to file and search
 
 **Go to file** ("Developer: go to file") opens any file of the focused
@@ -155,6 +184,7 @@ is AltGr on Windows, and Ctrl+Shift+F is Herdr's find in terminal:
 | Work tab | `cmd-shift-j` | `ctrl-shift-j` (else `ctrl-shift-u`) |
 | Changes panel | `cmd-shift-g` | `ctrl-shift-g` |
 | Side panel | `cmd-shift-b` | `ctrl-shift-b` |
+| Run an action | `cmd-shift-r` | `ctrl-shift-r` |
 | Documents | `cmd-shift-m` | `ctrl-shift-m` |
 
 Or bind them yourself, e.g.:
@@ -166,7 +196,7 @@ Or bind them yourself, e.g.:
 Commands: `devkit.work`, `devkit.work-inbox`, `devkit.work-prs`,
 `devkit.work-jira`, `devkit.work-linear`, `devkit.toggle`, `devkit.files`,
 `devkit.changes`, `devkit.ci`, `devkit.slack`, `devkit.goto`, `devkit.search`,
-`devkit.docs`, `devkit.keys`, `devkit.setup`, `devkit.reload`.
+`devkit.docs`, `devkit.actions`, `devkit.keys`, `devkit.setup`, `devkit.reload`.
 
 ## Developing
 

@@ -7,6 +7,7 @@ import { spaces, panes, run, openOverlay, theme, window, layout, settings, share
 import { PANELS, PANEL, STACK, panelState, showPanel } from "../lib/panels.js";
 import { icon } from "../lib/ctx.js";
 import { openSetup } from "./setup.js";
+import { openActions } from "./actions.js";
 import { openWork } from "../lib/open.js";
 
 function find(node, id) {
@@ -126,6 +127,7 @@ export default class TabBar {
       .child(div().w(1).h(16).mx(4).bg(t.border))
       .child(this.workButton(t))
       .when(ps.present, (el) => el.child(div().w(1).h(16).mx(4).bg(t.border)).children(PANELS.map(panelButton)))
+      .child(plain("dev-run", svg(icon("play")).size(13), () => openActions()).tooltip("Run: this repo's actions (Dev, Test, …)"))
       .child(plain("dev-setup", svg(icon("settings")).size(14), () => openSetup()).tooltip("Developer setup: tokens and integrations"))
       .when(Boolean(w?.buttons), (el) => el
         .child(plain("minimize", "−", () => run("window.minimize")))
