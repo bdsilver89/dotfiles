@@ -2,6 +2,14 @@
 vim.o.cursorline = true
 vim.o.winborder = "rounded"
 vim.o.wrap = false
+vim.o.list = true
+vim.o.listchars = {
+  tab = "» ",
+  trail = "·",
+  nbsp = "␣",
+  extends = "›",
+  precedes = "‹",
+}
 
 -- Navigation
 vim.o.scrolloff = 8

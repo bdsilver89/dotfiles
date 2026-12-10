@@ -5,7 +5,9 @@ vim.keymap.set("n", "<C-Left>", "<cmd>vertical resize -2<cr>", { desc = "Decreas
 vim.keymap.set("n", "<C-Right>", "<cmd>vertical resize +2<cr>", { desc = "Increase window width" })
 
 -- Buffers
-vim.keymap.set("n", "<leader>bd", "<cmd>bdelete<cr>", { desc = "Delete buffer" })
+vim.keymap.set("n", "<leader>bd", function()
+  require("mini.bufremove").delete()
+end, { desc = "Delete buffer" })
 vim.keymap.set("n", "<leader>bn", "<cmd>enew<cr>", { desc = "New buffer" })
 
 -- Keep selection when indenting
@@ -35,3 +37,16 @@ vim.keymap.set("n", "<leader>xl", function()
     vim.cmd.lopen()
   end
 end, { desc = "Toggle location list" })
+
+-- Editor toggles
+vim.keymap.set("n", "<leader>uw", "<cmd>setlocal wrap!<cr>", {
+  desc = "Toggle line wrap",
+})
+
+vim.keymap.set("n", "<leader>us", "<cmd>setlocal spell!<cr>", {
+  desc = "Toggle spell checking",
+})
+
+vim.keymap.set("n", "<leader>ul", "<cmd>setlocal list!<cr>", {
+  desc = "Toggle whitespace",
+})

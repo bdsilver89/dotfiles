@@ -30,6 +30,22 @@ vim.keymap.set("n", "<leader>xL", function()
   vim.diagnostic.setloclist()
 end, { desc = "Diagnostics to location list" })
 
+vim.keymap.set("n", "<leader>uL", function()
+  local filter = { bufnr = 0 }
+
+  vim.lsp.codelens.enable(not vim.lsp.codelens.is_enabled(filter), filter)
+end, { desc = "Toggle code lens" })
+
+vim.keymap.set("n", "<leader>cl", function()
+  vim.lsp.codelens.run()
+end, { desc = "Run code lens" })
+
+vim.keymap.set("n", "<leader>uC", function()
+  local filter = { bufnr = 0 }
+
+  vim.lsp.document_color.enable(not vim.lsp.document_color.is_enabled(filter), filter, { style = "virtual" })
+end, { desc = "Toggle document colors" })
+
 -- LSP attachment
 vim.api.nvim_create_autocmd("LspAttach", {
   group = vim.api.nvim_create_augroup("config_lsp", { clear = true }),
@@ -58,6 +74,13 @@ vim.api.nvim_create_autocmd("LspAttach", {
       end, {
         buffer = bufnr,
         desc = "Toggle inlay hints",
+      })
+    end
+
+    -- Document colors
+    if client:supports_method("textDocument/documentColor") then
+      vim.lsp.document_color.enable(true, { bufnr = bufnr }, {
+        style = "virtual",
       })
     end
   end,
