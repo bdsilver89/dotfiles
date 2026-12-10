@@ -1,5 +1,12 @@
-vim.loader.enable()
+vim.g.mapleader = " "
+vim.g.maplocalleader = " "
 
-require("config")
-require("plugins")
+require("options")
+require("keymaps")
+require("autocmds")
+require("ui")
+require("packages")
 require("lsp")
+
+require("directory").setup()
+require("tasks").setup()

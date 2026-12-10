@@ -1,100 +1,99 @@
+-- Completion
+vim.o.autocomplete = true
+vim.o.completeopt = { "menu", "menuone", "noselect", "popup" }
+vim.o.complete = "o,.,w,b,u"
+
+-- Diagnostics
 vim.diagnostic.config({
-  update_in_insert = false,
-  underline = true,
   severity_sort = true,
-  virtual_text = {
-    spacing = 4,
+  underline = true,
+  virtual_lines = {
+    current_line = true,
+    overflow = "wrap",
     source = "if_many",
-    prefix = "●",
-    format = function(diagnostic)
-      return string.format("%s (%s: %s)", diagnostic.message, diagnostic.source, diagnostic.code)
-    end,
   },
-  signs = {
-    text = {
-      [vim.diagnostic.severity.ERROR] = " ",
-      [vim.diagnostic.severity.WARN] = " ",
-      [vim.diagnostic.severity.HINT] = " ",
-      [vim.diagnostic.severity.INFO] = " ",
-    },
+  float = {
+    source = "if_many",
   },
+  update_in_insert = false,
 })
 
-vim.lsp.enable({
-  "basedpyright",
-  "bashls",
-  "clangd",
-  "gopls",
-  "jdtls",
-  "jsonls",
-  "lemminx",
-  "lua_ls",
-  "neocmake",
-  "ruff",
-  "rust_analyzer",
-  "terraformls",
-  "tsc",
-  "yamlls",
-})
+vim.keymap.set("n", "<leader>ud", function()
+  vim.diagnostic.enable(not vim.diagnostic.is_enabled())
+end, { desc = "Toggle diagnostics" })
 
+vim.keymap.set("n", "<leader>xQ", function()
+  vim.diagnostic.setqflist()
+end, { desc = "Diagnostics to quickfix" })
+
+vim.keymap.set("n", "<leader>xL", function()
+  vim.diagnostic.setloclist()
+end, { desc = "Diagnostics to location list" })
+
+-- LSP attachment
 vim.api.nvim_create_autocmd("LspAttach", {
-  group = vim.api.nvim_create_augroup("config_lspattach", { clear = true }),
+  group = vim.api.nvim_create_augroup("config_lsp", { clear = true }),
   callback = function(ev)
+    local bufnr = ev.buf
     local client = vim.lsp.get_client_by_id(ev.data.client_id)
     if not client then
       return
     end
 
-    -- vim.keymap.set("n", "gd", vim.lsp.buf.definition, { buffer = ev.buf })
-    -- vim.keymap.set("n", "gD", vim.lsp.buf.declaration, { buffer = ev.buf })
-    -- vim.keymap.set("n", "gW", vim.lsp.buf.workspace_symbol, { buffer = ev.buf })
+    -- Navigation
+    vim.keymap.set("n", "gd", vim.lsp.buf.definition, {
+      buffer = bufnr,
+      desc = "Go to definition",
+    })
 
+    vim.keymap.set("n", "gD", vim.lsp.buf.declaration, {
+      buffer = bufnr,
+      desc = "Go to declaration",
+    })
+
+    -- Inlay hints
     if client:supports_method("textDocument/inlayHint") then
-      vim.lsp.inlay_hint.enable(true, { bufnr = ev.buf })
-    end
-
-    if client.name == "ruff" then
-      client.server_capabilities.hoverProvider = false
+      vim.keymap.set("n", "<leader>lh", function()
+        vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled({ bufnr = bufnr }), { bufnr = bufnr })
+      end, {
+        buffer = bufnr,
+        desc = "Toggle inlay hints",
+      })
     end
   end,
 })
 
-local frames = { "⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏" }
-local i_frame = 0
-local message_id = nil
+-- Language servers
+vim.lsp.enable({
+  -- Systems
+  "clangd",
+  "rust_analyzer",
+  "gopls",
+  "neocmake",
 
-vim.api.nvim_create_autocmd("LspProgress", {
-  group = vim.api.nvim_create_augroup("config_lspprogress", { clear = true }),
-  callback = function(ev)
-    local value = ev.data.params.value
-    if value == nil then
-      return
-    end
+  -- Python
+  "ty",
+  "ruff",
 
-    local title = value.title
-    local percent = value.percentage or 0
-    local is_running = true
+  -- Shell
+  "bashls",
 
-    if percent > 95 and percent <= 100 then
-      is_running = false
-    end
+  -- Web
+  "tsc",
+  "eslint",
+  "html",
+  "cssls",
+  "tailwindcss",
+  "emmet_language_server",
 
-    if percent > 0 then
-      local status = is_running and "running" or "success"
+  -- Configuration
+  "lua_ls",
+  "jsonls",
+  "yamlls",
+  "taplo",
+  "dockerls",
+  "docker_compose_language_service",
 
-      if i_frame == #frames then
-        i_frame = 0
-      end
-      i_frame = i_frame + 1
-
-      message_id = vim.api.nvim_echo({ { title } }, false, {
-        id = message_id,
-        percent = percent,
-        source = "lsp-progress",
-        status = status,
-        title = frames[i_frame] .. " LSP",
-        kind = "progress",
-      })
-    end
-  end,
+  -- Documentation
+  "marksman",
 })
