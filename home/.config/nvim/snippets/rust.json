@@ -1,0 +1,17 @@
+{
+  "Test module": {
+    "prefix": "testmod",
+    "body": [
+      "#[cfg(test)]",
+      "mod tests {",
+      "    use super::*;",
+      "",
+      "    #[test]",
+      "    fn ${1:test_name}() {",
+      "        $0",
+      "    }",
+      "}"
+    ],
+    "description": "Rust unit test module"
+  }
+}

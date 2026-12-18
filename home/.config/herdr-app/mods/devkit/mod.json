@@ -1,0 +1,129 @@
+{
+  "place": "none",
+  "palette": [
+    {
+      "title": "Developer layout",
+      "command": "layout.switch",
+      "args": {
+        "name": "developer"
+      },
+      "group": "Developer",
+      "words": "devkit orca layout"
+    },
+    {
+      "title": "Developer: work",
+      "command": "devkit.work",
+      "group": "Developer",
+      "words": "issues prs inbox board tasks jira linear github"
+    },
+    {
+      "title": "Developer: work \u00b7 inbox",
+      "command": "devkit.work-inbox",
+      "group": "Developer",
+      "words": "needs you review requested notifications"
+    },
+    {
+      "title": "Developer: work \u00b7 agents",
+      "command": "devkit.work-agents",
+      "group": "Developer",
+      "words": "agents status running needs you ship merge"
+    },
+    {
+      "title": "Developer: work \u00b7 pull requests",
+      "command": "devkit.work-prs",
+      "group": "Developer",
+      "words": "pr review"
+    },
+    {
+      "title": "Developer: work \u00b7 Jira board",
+      "command": "devkit.work-jira",
+      "group": "Developer",
+      "words": "sprint scrum kanban"
+    },
+    {
+      "title": "Developer: work \u00b7 Linear board",
+      "command": "devkit.work-linear",
+      "group": "Developer",
+      "words": "cycle"
+    },
+    {
+      "title": "Developer: go to file",
+      "command": "devkit.goto",
+      "group": "Developer",
+      "words": "open file find fuzzy quick open"
+    },
+    {
+      "title": "Developer: search in project",
+      "command": "devkit.search",
+      "group": "Developer",
+      "words": "grep ripgrep find in files text"
+    },
+    {
+      "title": "Developer: run\u2026",
+      "command": "devkit.actions",
+      "group": "Developer",
+      "words": "actions scripts dev test build tasks devkit.json setup"
+    },
+    {
+      "title": "Developer: documents",
+      "command": "devkit.docs",
+      "group": "Developer",
+      "words": "markdown md readme plan spec docs viewer preview notes"
+    },
+    {
+      "title": "Developer: set up integrations",
+      "command": "devkit.setup",
+      "group": "Developer",
+      "words": "tokens linear jira slack github keychain configure"
+    },
+    {
+      "title": "Developer: set up keys",
+      "command": "devkit.keys",
+      "group": "Developer",
+      "words": "shortcuts keybindings keymap keys.json windows"
+    },
+    {
+      "title": "Developer: reload devkit",
+      "command": "devkit.reload",
+      "group": "Developer",
+      "words": "refresh restart mod dev"
+    },
+    {
+      "title": "Developer: toggle side panel",
+      "command": "devkit.toggle",
+      "group": "Developer",
+      "words": "panel sidebar"
+    },
+    {
+      "title": "Developer: files",
+      "command": "devkit.files",
+      "group": "Developer",
+      "words": "tree explorer"
+    },
+    {
+      "title": "Developer: changes",
+      "command": "devkit.changes",
+      "group": "Developer",
+      "words": "diff git stage commit"
+    },
+    {
+      "title": "Developer: CI",
+      "command": "devkit.ci",
+      "group": "Developer",
+      "words": "checks actions workflow runs"
+    },
+    {
+      "title": "Developer: Slack",
+      "command": "devkit.slack",
+      "group": "Developer",
+      "words": "messages mentions"
+    }
+  ],
+  "focusable": true,
+  "link_handlers": [
+    {
+      "kind": "file",
+      "pattern": "."
+    }
+  ]
+}

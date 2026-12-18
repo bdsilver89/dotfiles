@@ -1,3 +1,2 @@
-theme = Github Dark Default
-font-family = JetBrains Mono
+theme = light:Github Light Default,dark:Github Dark Default
 keybind = shift+enter=text:\n

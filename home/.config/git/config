@@ -1,0 +1,48 @@
+[user]
+    name = Brian Silver
+    email = github@briansilver.net
+
+[color]
+    ui = auto
+
+[core]
+    editor = nvim
+    ignorecase = false
+
+[init]
+    defaultBranch = main
+
+[push]
+    default = simple
+    followTags = true
+    autoSetupRemote = true
+
+[pull]
+    rebase = true
+
+[merge]
+    conflictStyle = "zdiff3"
+
+[rerere]
+    enabled = true
+    
+[diff]
+    tool = nvim_difftool
+
+[difftool]
+    prompt = false
+
+[difftool "nvim_difftool"]
+    cmd = nvim -c \"packadd nvim.difftool\" -d \"$LOCAL\" \"$REMOTE\"
+
+[merge]
+    tool = nvimdiff
+    conflictStyle = zdiff3
+
+[mergetool]
+    prompt = false
+    keepBackup = false
+
+[alias]
+    dt = difftool --dir-diff
+    mt = mergetool
