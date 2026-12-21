@@ -1,42 +1,72 @@
--- Appearance
-vim.o.cursorline = true
-vim.o.winborder = "rounded"
-vim.o.pumheight = 10
-vim.o.wrap = false
-vim.o.list = true
-vim.o.listchars = {
-  tab = "» ",
-  trail = "·",
-  nbsp = "␣",
-  extends = "›",
-  precedes = "‹",
-}
-vim.o.jumpoptions = "clean,view"
-vim.o.smoothscroll = true
+-- Leader
+vim.g.mapleader = " "
+vim.g.maplocalleader = " "
 
--- Navigation
+-- Persistence
+vim.o.undofile = true
+
+-- Line numbers
+vim.o.number = true
+vim.o.relativenumber = true
+
+-- Cursor and scrolling
+vim.o.cursorline = true
 vim.o.scrolloff = 8
 vim.o.sidescrolloff = 8
+vim.o.virtualedit = "block"
 
 -- Indentation
 vim.o.expandtab = true
-vim.o.tabstop = 4
-vim.o.shiftwidth = 4
+vim.o.tabstop = 2
+vim.o.shiftwidth = 2
 vim.o.softtabstop = -1
+
+-- Wrapping
+vim.o.wrap = false
+vim.o.linebreak = true
+vim.o.breakindent = true
 
 -- Search
 vim.o.ignorecase = true
 vim.o.smartcase = true
-vim.o.inccommand = "split"
+vim.o.inccommand = "nosplit"
 
--- Windows
+-- Folding
+vim.o.foldmethod = "expr"
+vim.o.foldexpr = vim.treesitter.foldexpr
+vim.o.foldlevel = 99
+vim.o.foldlevelstart = 99
+vim.o.fillchars = {
+  eob = " ",
+}
+
+-- Whitespace
+vim.o.list = true
+vim.o.listchars = {
+  tab = "» ",
+  trail = "·",
+  extends = "›",
+  precedes = "‹",
+  nbsp = "␣",
+}
+
+-- Splits
 vim.o.splitbelow = true
 vim.o.splitright = true
+vim.o.splitkeep = "screen"
 
--- Persistence
-vim.o.undofile = true
-vim.o.confirm = true
+-- UI
+vim.o.signcolumn = "yes"
+vim.o.laststatus = 3
 
--- Responsiveness
+-- Behavior
+vim.o.clipboard = "unnamedplus"
 vim.o.updatetime = 250
-vim.o.timeoutlen = 400
+vim.o.timeoutlen = 500
+
+-- Completion
+vim.o.autocomplete = true
+vim.o.completeopt = { "menu", "menuone", "noselect", "fuzzy", "popup" }
+
+-- Messages
+require("vim._core.ui2").enable({})

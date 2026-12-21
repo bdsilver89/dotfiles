@@ -1,43 +1,37 @@
-local group = vim.api.nvim_create_augroup("config", { clear = true })
+local group = vim.api.nvim_create_augroup("config_yank", { clear = true })
 
 vim.api.nvim_create_autocmd({ "TextYankPost", "TextPutPost" }, {
   group = group,
-  desc = "Highlight affected text",
   callback = function()
     vim.hl.hl_op()
   end,
 })
 
-vim.api.nvim_create_autocmd("BufReadPost", {
+vim.api.nvim_create_autocmd("VimResized", {
   group = group,
-  desc = "Restore last cursor position",
-  callback = function(ev)
-    if vim.bo[ev.buf].buftype ~= "" then
-      return
-    end
-
-    if vim.tbl_contains({ "gitcommit", "gitrebase" }, vim.bo[ev.buf].filetype) then
-      return
-    end
-
-    local mark = vim.api.nvim_buf_get_mark(ev.buf, '"')
-    local count = vim.api.nvim_buf_line_count(ev.buf)
-
-    if mark[1] > 0 and mark[1] <= count then
-      pcall(vim.api.nvim_win_set_cursor, 0, mark)
-    end
+  callback = function()
+    local current_tab = vim.fn.tabpagenr()
+    vim.cmd("tabdo wincmd =")
+    vim.cmd("tabnext " .. current_tab)
   end,
 })
 
 vim.api.nvim_create_autocmd("FileType", {
   group = group,
-  pattern = { "help", "qf", "checkhealth", "man", "lspinfo" },
-  desc = "Close temporary windows with q",
+  pattern = { "text", "gitcommit", "markdown" },
+  callback = function()
+    vim.opt_local.wrap = true
+    vim.opt_local.spell = true
+  end,
+})
+
+vim.api.nvim_create_autocmd({ "BufWritePre" }, {
+  group = group,
   callback = function(ev)
-    vim.keymap.set("n", "q", "<cmd>close<cr>", {
-      buffer = ev.buf,
-      silent = true,
-      desc = "Close window",
-    })
+    if ev.match:match("^%w%w+:[\\/][\\/]") then
+      return
+    end
+    local file = vim.uv.fs_realpath(ev.match) or ev.match
+    vim.fn.mkdir(vim.fn.fnamemodify(file, ":p:h"), "p")
   end,
 })
