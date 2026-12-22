@@ -28,3 +28,55 @@ vim.keymap.set("n", "<Esc>", function()
   vim.api.nvim_buf_clear_namespace(0, mc_ns, 0, -1)
   return "<Esc>"
 end, { expr = true, silent = true, desc = "Clear hlsearch and multicursors" })
+
+vim.keymap.set("n", "<leader>xq", function()
+  if vim.fn.getqflist({ winid = 0 }).winid ~= 0 then
+    vim.cmd.cclose()
+  else
+    vim.cmd.copen()
+  end
+end, { desc = "Toggle quickfix" })
+
+vim.keymap.set("n", "<leader>xl", function()
+  if vim.fn.getloclist(0, { winid = 0 }).winid ~= 0 then
+    vim.cmd.lclose()
+  else
+    vim.cmd.lopen()
+  end
+end, { desc = "Toggle location list" })
+
+vim.keymap.set({ "i", "s" }, "<Tab>", function()
+  if vim.fn.pumvisible() == 1 then
+    return "<C-n>"
+  elseif vim.snippet.active({ direction = 1 }) then
+    return "<cmd>lua vim.snippet.jump(1)<cr>"
+  elseif vim.lsp.inline_completion.get() then
+    return ""
+  end
+  return "<Tab>"
+end, { expr = true, desc = "Next item" })
+
+vim.keymap.set({ "i", "s" }, "<S-Tab>", function()
+  if vim.fn.pumvisible() == 1 then
+    return "<C-p>"
+  elseif vim.snippet.active({ direction = -1 }) then
+    return "<cmd>lua vim.snippet.jump(-1)<cr>"
+  end
+  return "<S-Tab>"
+end, { expr = true, desc = "Previous item" })
+
+vim.keymap.set("i", "<CR>", function()
+  if vim.fn.pumvisible() == 1 and vim.fn.complete_info({ "selected" }).selected ~= -1 then
+    return "<C-y>"
+  end
+  return "<CR>"
+end, { expr = true, desc = "Confirm selected completion" })
+
+vim.keymap.set("i", "<C-y>", function()
+  if vim.fn.pumvisible() == 1 then
+    return "<C-y>"
+  elseif vim.lsp.inline_completion.get() then
+    return ""
+  end
+  return "<C-y>"
+end, { expr = true, desc = "Confirm selected completion" })

@@ -36,9 +36,27 @@ vim.o.foldmethod = "expr"
 vim.o.foldexpr = vim.treesitter.foldexpr
 vim.o.foldlevel = 99
 vim.o.foldlevelstart = 99
+vim.o.foldcolumn = "1"
 vim.o.fillchars = {
+  fold = " ",
+  foldopen = "▾",
+  foldclose = "▸",
+  -- foldsep = "│",
+  -- foldinner = "│",
+  foldsep = " ",
+  foldinner = " ",
   eob = " ",
 }
+
+vim.o.foldtext = function()
+  local line = vim.fn.getline(vim.v.foldstart)
+  local count = vim.v.foldend - vim.v.foldstart + 1
+
+  return {
+    { line, "Folded" },
+    { ("  … %d lines"):format(count), "Comment" },
+  }
+end
 
 -- Whitespace
 vim.o.list = true
@@ -69,4 +87,11 @@ vim.o.autocomplete = true
 vim.o.completeopt = { "menu", "menuone", "noselect", "fuzzy", "popup" }
 
 -- Messages
-require("vim._core.ui2").enable({})
+require("vim._core.ui2").enable({
+  enable = true,
+  msg = {
+    targets = {
+      progress = "msg",
+    },
+  },
+})
