@@ -99,7 +99,6 @@ vim.keymap.set("n", "gO", function() Snacks.picker.lsp_symbols() end, { desc = "
 vim.keymap.set("n", "gW", function() Snacks.picker.lsp_workspace_symbols() end, { desc = "Workspace symbols" })
 
 -- other
-vim.keymap.set("n", "<leader>bd", function() Snacks.bufremove() end, { desc = "Delete buffer" })
 vim.keymap.set({ "n", "v" }, "<leader>gB", function() Snacks.gitbrowse() end, { desc = "Git browse" })
 vim.keymap.set("n", "<leader>gg", function() Snacks.lazygit() end, { desc = "Lazygit" })
 vim.keymap.set({ "n", "t" }, "]]", function() Snacks.words.jump(vim.v.count1) end, { desc = "Next reference" })
