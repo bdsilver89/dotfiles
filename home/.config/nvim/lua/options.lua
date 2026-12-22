@@ -85,6 +85,7 @@ vim.o.timeoutlen = 500
 
 -- Completion
 vim.o.autocomplete = true
+vim.o.complete = "o,.,w,b,u,t"
 vim.o.completeopt = { "menu", "menuone", "noselect", "fuzzy", "popup" }
 
 -- Messages

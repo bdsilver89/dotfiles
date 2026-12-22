@@ -1,5 +1,5 @@
 require("snacks").setup({
-  -- bigfile = { enabled = true },
+  bigfile = { enabled = true },
   -- dashboard = { enabled = true },
   explorer = {
     enabled = true,
@@ -21,7 +21,7 @@ require("snacks").setup({
       },
     },
   },
-  -- quickfile = { enabled = true },
+  quickfile = { enabled = true },
   -- scope = { enabled = true },
   scroll = { enabled = false },
   -- statuscolumn = { enabled = true },

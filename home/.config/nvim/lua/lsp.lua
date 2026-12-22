@@ -14,6 +14,8 @@ vim.diagnostic.config({
 })
 
 vim.lsp.enable({
+  "snippets",
+
   -- systems
   "clangd",
   "rust_analyzer",
