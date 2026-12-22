@@ -8,7 +8,7 @@ vim.keymap.set("n", "<C-j>", "<C-w>j", { desc = "Go to lower window" })
 vim.keymap.set("n", "<C-k>", "<C-w>k", { desc = "Go to upper window" })
 vim.keymap.set("n", "<C-l>", "<C-w>l", { desc = "Go to right window" })
 
-vim.keymap.set("n", "<leader>bd", "<cmd>bd<cr>", { desc = "Close buffer" })
+vim.keymap.set("n", "<leader>bd", function() require("mini.bufremove").delete() end, { desc = "Delete buffer" })
 vim.keymap.set("n", "<leader>w", "<cmd>w<cr>", { desc = "Write buffer" })
 
 vim.keymap.set("n", "<leader>q", "<cmd>q<cr>", { desc = "Close window" })
