@@ -13,7 +13,14 @@ require("snacks").setup({
   },
   -- input = { enabled = true },
   -- notifier = { enabled = true },
-  picker = { enabled = true },
+  picker = {
+    enabled = true,
+    win = {
+      input = {
+        bo = { autocomplete = false },
+      },
+    },
+  },
   -- quickfile = { enabled = true },
   -- scope = { enabled = true },
   scroll = { enabled = false },
