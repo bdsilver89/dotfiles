@@ -103,6 +103,8 @@ vim.keymap.set({ "n", "v" }, "<leader>gB", function() Snacks.gitbrowse() end, { 
 vim.keymap.set("n", "<leader>gg", function() Snacks.lazygit() end, { desc = "Lazygit" })
 vim.keymap.set({ "n", "t" }, "]]", function() Snacks.words.jump(vim.v.count1) end, { desc = "Next reference" })
 vim.keymap.set({ "n", "t" }, "[[", function() Snacks.words.jump(-vim.v.count1) end, { desc = "Prev reference" })
+vim.keymap.set("n", "<C-/>", function() Snacks.terminal() end, { desc = "Terminal" })
+vim.keymap.set("n", "<C-_>", function() Snacks.terminal() end, { desc = "which_key_ignore" })
 
 -- toggles
 Snacks.toggle.diagnostics():map("<leader>ud")
