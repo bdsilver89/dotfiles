@@ -14,7 +14,39 @@ vim.diagnostic.config({
 })
 
 vim.lsp.enable({
+  -- systems
+  "clangd",
+  "rust_analyzer",
+  "gopls",
+  "neocmake",
+
+  -- python
+  "basedpyright",
+  "ruff",
+
+  -- shell
+  "bashls",
+
+  -- web
+  "tsc",
+  "eslint",
+  "html",
+  "cssls",
+  "tailwindcss",
+  "emmet_language_server",
+
+  --configuration
   "lua_ls",
+  "jsonls",
+  "yamlls",
+  "taplo",
+  "dockerls",
+  "docker_compose_language_service",
+  "lemminx",
+  "terraformls",
+
+  -- docs
+  "marksman",
 })
 
 local group = vim.api.nvim_create_augroup("config_lsp", { clear = true })

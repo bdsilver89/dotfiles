@@ -9,4 +9,5 @@ vim.pack.add({
   { src = gh("nvim-mini/mini.nvim") },
   { src = gh("folke/snacks.nvim") },
   { src = gh("stevearc/conform.nvim") },
+  { src = gh("mfussenegger/nvim-jdtls") },
 })

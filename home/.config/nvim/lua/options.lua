@@ -76,6 +76,7 @@ vim.o.splitkeep = "screen"
 -- UI
 vim.o.signcolumn = "yes"
 vim.o.laststatus = 3
+vim.o.pumheight = 10
 
 -- Behavior
 vim.o.clipboard = "unnamedplus"
