@@ -14,6 +14,21 @@ vim.keymap.set("n", "<leader>ws", "<cmd>split<cr>", { desc = "Horizontal split" 
 vim.keymap.set("n", "<leader>wq", "<cmd>close<cr>", { desc = "Close window" })
 vim.keymap.set("n", "<leader>wo", "<cmd>only<cr>", { desc = "Close other windows" })
 vim.keymap.set("n", "<leader>we", "<C-w>=", { desc = "Equalize windows" })
+vim.keymap.set("n", "<leader>wb", function()
+  require("editor.buffers").toggle()
+end, { desc = "Toggle Buffers sidebar" })
+vim.keymap.set("n", "<leader>wf", function()
+  require("editor.explorer").toggle()
+end, { desc = "Toggle Files sidebar" })
+vim.keymap.set("n", "<leader>wt", function()
+  require("editor.outline").toggle()
+end, { desc = "Toggle Structure sidebar" })
+vim.keymap.set("n", "<leader>wc", function()
+  require("editor.panels").toggle_calls()
+end, { desc = "Toggle Calls sidebar" })
+vim.keymap.set("n", "<leader>wg", function()
+  require("editor.panels").toggle_changes()
+end, { desc = "Toggle Git Changes sidebar" })
 
 -- Search and cursors
 local mc_ns = vim.api.nvim_create_namespace("nvim.multicursor")
@@ -47,3 +62,8 @@ end, { desc = "Toggle relative numbers" })
 vim.keymap.set("n", "<leader>us", function()
 	vim.wo.spell = not vim.wo.spell
 end, { desc = "Toggle spell checking" })
+
+-- IDE
+vim.keymap.set("n", "<leader>p", function()
+  require("editor.palette").open()
+end, { desc = "Open command palette" })
