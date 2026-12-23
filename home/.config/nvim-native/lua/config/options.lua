@@ -9,6 +9,7 @@ vim.o.showtabline = 0
 vim.o.winborder = "rounded"
 vim.o.pumborder = "rounded"
 vim.o.pumheight = 10
+vim.o.fillchars = { eob = " " }
 
 -- Indentation
 vim.o.expandtab = true
