@@ -1,0 +1,10 @@
+WRN 2026-12-22T21:12:03.168 ?.49999    server_start:197: Failed to start server: operation not permitted: /var/folders/0y/sj4fkfvd43lgws44n0gw71q00000gn/T/nvim.briansilver/2jvpCl/nvim.49999.0
+WRN 2026-12-22T21:12:11.237 ?.50010    server_start:197: Failed to start server: operation not permitted: /var/folders/0y/sj4fkfvd43lgws44n0gw71q00000gn/T/nvim.briansilver/mRgQe8/nvim.50010.0
+WRN 2026-12-22T21:41:25.835 ?.51439    server_start:197: Failed to start server: operation not permitted: /var/folders/0y/sj4fkfvd43lgws44n0gw71q00000gn/T/nvim.briansilver/qrfUO2/nvim.51439.0
+WRN 2026-12-22T21:45:46.197 ?.52539    server_start:197: Failed to start server: operation not permitted: /var/folders/0y/sj4fkfvd43lgws44n0gw71q00000gn/T/nvim.briansilver/dluqb8/nvim.52539.0
+WRN 2026-12-22T21:45:52.961 ?.52552    server_start:197: Failed to start server: operation not permitted: /var/folders/0y/sj4fkfvd43lgws44n0gw71q00000gn/T/nvim.briansilver/UFgSsE/nvim.52552.0
+WRN 2026-12-22T21:47:30.379 ?.53747    server_start:197: Failed to start server: operation not permitted: /var/folders/0y/sj4fkfvd43lgws44n0gw71q00000gn/T/nvim.briansilver/jg5sGm/nvim.53747.0
+WRN 2026-12-22T21:48:11.784 ?.54129    server_start:197: Failed to start server: operation not permitted: /var/folders/0y/sj4fkfvd43lgws44n0gw71q00000gn/T/nvim.briansilver/quCMMM/nvim.54129.0
+WRN 2026-12-22T21:48:20.626 ?.54154    server_start:197: Failed to start server: operation not permitted: /var/folders/0y/sj4fkfvd43lgws44n0gw71q00000gn/T/nvim.briansilver/4XqtLR/nvim.54154.0
+WRN 2026-12-22T21:50:46.775 ?.55387    server_start:197: Failed to start server: operation not permitted: /var/folders/0y/sj4fkfvd43lgws44n0gw71q00000gn/T/nvim.briansilver/RdmkrO/nvim.55387.0
+WRN 2026-12-22T21:52:00.555 ?.56206    server_start:197: Failed to start server: operation not permitted: /var/folders/0y/sj4fkfvd43lgws44n0gw71q00000gn/T/nvim.briansilver/OPevs0/nvim.56206.0

@@ -8,10 +8,11 @@ root = "home"
 target = "~"
 mode = "symlink-each"
 exclude = [
-    ".config/nvim",
-    ".config/shell",
-    ".pi",
-    ".config/herdr-app",
+  ".config/nvim",
+  ".config/nvim-native",
+  ".config/shell",
+  ".pi",
+  ".config/herdr-app",
 ]
 
 # Herdr owns ~/.config/herdr-app (shipped mods, state, other layouts), so only
@@ -24,6 +25,7 @@ exclude = ["mods"]
 
 [dotfiles]
 "~/.config/nvim" = { source = "home/.config/nvim", mode = "symlink" }
+"~/.config/nvim-native" = { source = "home/.config/nvim-native", mode = "symlink" }
 "~/.config/shell" = { source = "home/.config/shell", mode = "symlink" }
 "~/.pi" = { source = "home/.pi", mode = "symlink" }
 "~/.config/herdr-app/mods/devkit" = { source = "home/.config/herdr-app/mods/devkit", mode = "symlink" }
