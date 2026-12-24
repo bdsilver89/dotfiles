@@ -11,7 +11,14 @@ vim.diagnostic.config({
       [vim.diagnostic.severity.INFO] = "",
     },
   },
+  jump = {
+    on_jump = function(_, bufnr)
+      vim.diagnostic.open_float({ bufnr = bufnr, scope = "cursor", focus = false })
+    end,
+  },
 })
+
+vim.keymap.set("n", "grf", vim.diagnostic.open_float, { desc = "Diagnostic float" })
 
 vim.lsp.enable({
   "snippets",

@@ -10,4 +10,5 @@ vim.pack.add({
   { src = gh("folke/snacks.nvim") },
   { src = gh("stevearc/conform.nvim") },
   { src = gh("mfussenegger/nvim-jdtls") },
+  { src = gh("MeanderingProgrammer/render-markdown.nvim") },
 })
