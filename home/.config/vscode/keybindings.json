@@ -1,0 +1,20 @@
+[
+  {"key": "ctrl+h", "command": "workbench.action.navigateLeft", "when": "!editorTextFocus && !inQuickOpen"},
+  {"key": "ctrl+j", "command": "workbench.action.navigateDown", "when": "!editorTextFocus && !inQuickOpen"},
+  {"key": "ctrl+k", "command": "workbench.action.navigateUp", "when": "!editorTextFocus && !inQuickOpen"},
+  {"key": "ctrl+l", "command": "workbench.action.navigateRight", "when": "!editorTextFocus && !inQuickOpen"},
+  {"key": "space e", "command": "workbench.action.toggleSidebarVisibility", "when": "filesExplorerFocus && foldersViewVisible && !inputFocus"},
+  {"key": "a", "command": "explorer.newFile", "when": "filesExplorerFocus && foldersViewVisible && !inputFocus"},
+  {"key": "shift+a", "command": "explorer.newFolder", "when": "filesExplorerFocus && foldersViewVisible && !inputFocus"},
+  {"key": "r", "command": "renameFile", "when": "filesExplorerFocus && foldersViewVisible && !inputFocus && !explorerResourceIsRoot && !explorerResourceReadonly"},
+  {"key": "d", "command": "moveFileToTrash", "when": "filesExplorerFocus && foldersViewVisible && !inputFocus && !explorerResourceIsRoot && !explorerResourceReadonly"},
+  {"key": "x", "command": "filesExplorer.cut", "when": "filesExplorerFocus && foldersViewVisible && !inputFocus && !explorerResourceIsRoot && !explorerResourceReadonly"},
+  {"key": "c", "command": "filesExplorer.copy", "when": "filesExplorerFocus && foldersViewVisible && !inputFocus && !explorerResourceIsRoot"},
+  {"key": "p", "command": "filesExplorer.paste", "when": "filesExplorerFocus && foldersViewVisible && !inputFocus && !explorerResourceReadonly"},
+  {"key": "enter", "command": "list.select", "when": "filesExplorerFocus && foldersViewVisible && !inputFocus"},
+  {"key": "enter", "command": "-renameFile", "when": "filesExplorerFocus && foldersViewVisible && !inputFocus && !explorerResourceIsRoot && !explorerResourceReadonly"},
+  {"key": "j", "command": "list.focusDown", "when": "focusedView == 'workbench.scm' && listFocus && !inputFocus"},
+  {"key": "k", "command": "list.focusUp", "when": "focusedView == 'workbench.scm' && listFocus && !inputFocus"},
+  {"key": "h", "command": "list.collapse", "when": "focusedView == 'workbench.scm' && listFocus && !inputFocus"},
+  {"key": "l", "command": "list.expand", "when": "focusedView == 'workbench.scm' && listFocus && !inputFocus"}
+]

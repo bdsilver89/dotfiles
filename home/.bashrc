@@ -5,7 +5,8 @@ case $- in *i*) ;; *) return ;; esac
 # Hand off to zsh where chsh is blocked. LDAP/SSSD accounts have no
 # /etc/passwd entry, so chsh can never work on those boxes.
 # Escape hatch: ssh host -t bash --noprofile
-if [ -z "$ZSH_VERSION" ] && command -v zsh >/dev/null 2>&1; then
+# Skipped for `bash -i -c CMD`, which exec would swallow CMD.
+if [ -z "$ZSH_VERSION" ] && [ -z "${BASH_EXECUTION_STRING:-}" ] && command -v zsh >/dev/null 2>&1; then
     # /etc/profile.d has already run by now so skip it for zsh
     export ETC_PROFILE_SOURCED=1
     exec zsh -l

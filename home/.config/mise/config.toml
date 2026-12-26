@@ -87,6 +87,7 @@ pi = "latest"
 "brew-cask:linear" = { version = "latest", os = "macos" }
 "brew-cask:google-chrome" = { version = "latest", os = "macos" }
 "brew-cask:herdr-app" = { version = "latest", os = "macos" }
+"brew-cask:visual-studio-code" = { version = "latest", os = "macos" }
 
 "brew-cask:font-jetbrains-mono-nerd-font" = { version = "latest", os = "macos" }
 
@@ -111,3 +112,22 @@ pi = "latest"
 
 "winget:Git.Git" = "latest"
 "winget:Microsoft.PowerToys" = "latest"
+
+# VS Code extensions, through mise-plugins/vscode
+"vscode:anthropic.claude-code" = "latest"
+"vscode:github.github-vscode-theme" = "latest"
+"vscode:github.vscode-github-actions" = "latest"
+"vscode:github.vscode-pull-request-github" = "latest"
+"vscode:golang.go" = "latest"
+"vscode:ms-azuretools.vscode-containers" = "latest"
+"vscode:ms-python.python" = "latest"
+"vscode:ms-vscode-remote.remote-containers" = "latest"
+"vscode:ms-vscode-remote.remote-ssh" = "latest"
+"vscode:openai.chatgpt" = "latest"
+"vscode:opentofu.vscode-opentofu" = "latest"
+"vscode:redhat.ansible" = "latest"
+"vscode:redhat.vscode-yaml" = "latest"
+"vscode:rust-lang.rust-analyzer" = "latest"
+"vscode:tamasfe.even-better-toml" = "latest"
+"vscode:usernamehw.errorlens" = "latest"
+"vscode:vscodevim.vim" = "latest"

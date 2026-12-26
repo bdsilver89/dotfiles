@@ -12,6 +12,8 @@ exclude = [
     ".config/shell",
     ".pi",
     ".config/herdr-app",
+    ".config/vscode",
+    ".config/zed",
 ]
 
 # Herdr owns ~/.config/herdr-app (shipped mods, state, other layouts), so only
@@ -27,3 +29,21 @@ exclude = ["mods"]
 "~/.config/shell" = { source = "home/.config/shell", mode = "symlink" }
 "~/.pi" = { source = "home/.pi", mode = "symlink" }
 "~/.config/herdr-app/mods/devkit" = { source = "home/.config/herdr-app/mods/devkit", mode = "symlink" }
+
+# Zed keeps state beside its config, so only our own files are linked into it.
+[dotfiles.zed]
+source = "home/.config/zed"
+mode = "symlink-each"
+variants = [
+    { os = "windows", target = "~/AppData/Roaming/Zed" },
+    { default = true, target = "~/.config/zed" },
+]
+
+[dotfiles.vscode]
+source = "home/.config/vscode"
+mode = "symlink-each"
+variants = [
+    { os = "macos", target = "~/Library/Application Support/Code/User" },
+    { os = "windows", target = "~/AppData/Roaming/Code/User" },
+    { os = "linux", target = "~/.config/Code/User" },
+]

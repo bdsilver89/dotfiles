@@ -1,0 +1,52 @@
+{
+  "auto_install_extensions": {
+    "github-theme": true
+  },
+  "theme": {
+    "mode": "system",
+    "light": "GitHub Light",
+    "dark": "GitHub Dark"
+  },
+
+  "vim_mode": true,
+  "vim": {
+    "use_smartcase_find": true
+  },
+  "which_key": {
+    "enabled": true,
+    "delay_ms": 500
+  },
+  "relative_line_numbers": "enabled",
+  "vertical_scroll_margin": 8,
+  "horizontal_scroll_margin": 8,
+  "use_smartcase_search": true,
+
+  "title_bar": {
+    "show_sign_in": false,
+    "show_user_menu": false,
+    "show_user_picture": false,
+    "show_onboarding_banner": false
+  },
+  "collaboration_panel": {
+    "button": false
+  },
+  "agent": {
+    "button": false
+  },
+  "edit_predictions": {
+    "button": false,
+    "provider": "none"
+  },
+  "tab_bar": {
+    "show_nav_history_buttons": false,
+    "show_tab_bar_buttons": false
+  },
+  "toolbar": {
+    "quick_actions": false,
+    "selections_menu": false
+  },
+  "telemetry": {
+    "diagnostics": false,
+    "metrics": false
+  }
+}

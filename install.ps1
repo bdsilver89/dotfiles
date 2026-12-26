@@ -134,6 +134,8 @@ Write-Host '🛠   Creating symlinks... done.'
 # Reconcile declared state without upgrades, repo updates, or local project builds.
 Write-Host ''
 Write-Host '🛠   Applying Mise setup...'
+& $Mise plugins link --force vscode (Join-Path $Dotfiles 'mise-plugins/vscode')
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $Mise --cd $Dotfiles bootstrap --yes --skip-dirty --only 'packages,repos,tools'
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 Write-Host '🛠   Applying Mise setup... done.'

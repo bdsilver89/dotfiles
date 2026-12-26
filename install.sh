@@ -85,5 +85,6 @@ echo "🛠   Creating symlinks... done."
 # Reconcile declared state without upgrades, repo updates, or local project builds.
 echo
 echo "🛠   Applying Mise setup..."
+"$MISE" plugins link --force vscode "$DOTFILES/mise-plugins/vscode"
 "$MISE" --cd "$DOTFILES" bootstrap --yes --skip-dirty --only packages,repos,tools
 echo "🛠   Applying Mise setup... done."
